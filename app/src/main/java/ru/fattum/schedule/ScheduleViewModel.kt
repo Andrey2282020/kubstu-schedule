@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.DayEntry
 import ru.fattum.schedule.core.DayItem
+import ru.fattum.schedule.core.ExamList
 import ru.fattum.schedule.core.Reminder
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.SubjectStats
@@ -31,6 +32,7 @@ import ru.fattum.schedule.core.subjectStats
 import ru.fattum.schedule.data.AppDatabase
 import ru.fattum.schedule.data.AttendanceRepository
 import ru.fattum.schedule.data.BackupRepository
+import ru.fattum.schedule.data.ExamRepository
 import ru.fattum.schedule.data.ReminderRepository
 import ru.fattum.schedule.data.syncSchedule
 import ru.fattum.schedule.data.ReminderScheduler
@@ -43,12 +45,14 @@ data class UiState(
     val refreshing: Boolean = false,
     val error: String? = null,
     val defaultOffset: Int = 60,
+    val exams: ExamList? = null,
 )
 
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ScheduleRepository(application)
     private val attendance = AttendanceRepository(AppDatabase.get(application).dao())
     private val reminders = ReminderRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
+    private val examRepository = ExamRepository(application)
     private val backup = BackupRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
     private val prefs = application.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(UiState(defaultOffset = prefs.getInt("default_offset", 60)))
@@ -84,6 +88,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 attendance.freeze(cached, LocalDateTime.now())
                 _state.update { it.copy(schedule = cached) }
             }
+            examRepository.cached()?.let { cached -> _state.update { it.copy(exams = cached) } }
             refresh()
         }
     }
@@ -91,6 +96,10 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     fun refresh() {
         if (_state.value.refreshing) return
         _state.update { it.copy(refreshing = true) }
+        // Экзамены грузятся отдельно: их сбой не мешает расписанию
+        viewModelScope.launch {
+            examRepository.refresh().onSuccess { fresh -> _state.update { it.copy(exams = fresh) } }
+        }
         viewModelScope.launch {
             syncSchedule(getApplication())
                 .onSuccess { fresh ->

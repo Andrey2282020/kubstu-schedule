@@ -34,6 +34,7 @@ import java.time.LocalDate
 import ru.fattum.schedule.ui.AlarmScreen
 import ru.fattum.schedule.ui.DataScreen
 import ru.fattum.schedule.ui.DayScreen
+import ru.fattum.schedule.ui.ExamsScreen
 import ru.fattum.schedule.ui.StatsScreen
 import ru.fattum.schedule.ui.theme.RaspisanieTheme
 
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
                                 selected = tab == 0,
                                 onClick = { tab = 0 },
                                 icon = { Text("📅") },
-                                label = { Text("Расписание") },
+                                label = { Text("Пары") },
                             )
                             NavigationBarItem(
                                 selected = tab == 1,
@@ -91,12 +92,18 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = tab == 2,
                                 onClick = { tab = 2 },
-                                icon = { Text("⏰") },
-                                label = { Text("Будильники") },
+                                icon = { Text("🎓") },
+                                label = { Text("Экзамены") },
                             )
                             NavigationBarItem(
                                 selected = tab == 3,
                                 onClick = { tab = 3 },
+                                icon = { Text("⏰") },
+                                label = { Text("Будильник") },
+                            )
+                            NavigationBarItem(
+                                selected = tab == 4,
+                                onClick = { tab = 4 },
                                 icon = { Text("⚙️") },
                                 label = { Text("Настройки") },
                             )
@@ -121,6 +128,8 @@ class MainActivity : ComponentActivity() {
                     } else if (tab == 1) {
                         StatsScreen(stats, Modifier.padding(padding))
                     } else if (tab == 2) {
+                        ExamsScreen(state.exams, Modifier.padding(padding))
+                    } else if (tab == 3) {
                         val tomorrow = LocalDate.now().plusDays(1)
                         val firstLesson = state.schedule?.lessonsOn(tomorrow)
                             ?.mapNotNull { parseTime(it.timeStart) }?.minOrNull()

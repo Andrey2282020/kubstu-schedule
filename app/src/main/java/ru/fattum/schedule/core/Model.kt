@@ -32,3 +32,22 @@ data class Lesson(
     val teacher: String,
     val room: String,
 )
+
+/** Формат exams.json с сервера. Пустой список значит, что экзамены ещё не назначены. */
+@Serializable
+data class ExamList(
+    val group: String,
+    @SerialName("fetched_at") val fetchedAt: String,
+    val year: Int,
+    val semester: Int,
+    val exams: List<Exam>,
+)
+
+@Serializable
+data class Exam(
+    val date: String,
+    val time: String,
+    val subject: String,
+    val teacher: String,
+    val room: String,
+)
