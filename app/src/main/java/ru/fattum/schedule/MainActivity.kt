@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fattum.schedule.data.Notifications
+import java.time.LocalDate
+import ru.fattum.schedule.ui.DataScreen
 import ru.fattum.schedule.ui.DayScreen
 import ru.fattum.schedule.ui.StatsScreen
 import ru.fattum.schedule.ui.theme.RaspisanieTheme
@@ -31,6 +34,17 @@ class MainActivity : ComponentActivity() {
     private val viewModel: ScheduleViewModel by viewModels()
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val exportLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            uri?.let { viewModel.exportBackup(it, ::toast) }
+        }
+    private val importLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { viewModel.importBackup(it, ::toast) }
+        }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
     /** Android 13+: без разрешения уведомления не показываются. */
     private fun ensureNotificationPermission() {
@@ -67,6 +81,12 @@ class MainActivity : ComponentActivity() {
                                 icon = { Text("📊") },
                                 label = { Text("Статистика") },
                             )
+                            NavigationBarItem(
+                                selected = tab == 2,
+                                onClick = { tab = 2 },
+                                icon = { Text("💾") },
+                                label = { Text("Данные") },
+                            )
                         }
                     },
                 ) { padding ->
@@ -85,8 +105,14 @@ class MainActivity : ComponentActivity() {
                             onRefresh = viewModel::refresh,
                             modifier = Modifier.padding(padding),
                         )
-                    } else {
+                    } else if (tab == 1) {
                         StatsScreen(stats, Modifier.padding(padding))
+                    } else {
+                        DataScreen(
+                            onExport = { exportLauncher.launch("kubstu-backup-${LocalDate.now()}.json") },
+                            onImport = { importLauncher.launch(arrayOf("*/*")) },
+                            modifier = Modifier.padding(padding),
+                        )
                     }
                 }
             }

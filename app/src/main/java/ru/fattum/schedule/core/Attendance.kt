@@ -85,9 +85,10 @@ fun Schedule.freezePlan(frozenThrough: LocalDate?, now: LocalDateTime): FreezePl
     return FreezePlan(lessons, if (from <= last) last else frozenThrough)
 }
 
-/** Статистика посещаемости по предмету (учитываются только начавшиеся пары). */
+/** Статистика посещаемости по предмету и преподавателю (учитываются только начавшиеся пары). */
 data class SubjectStats(
     val subject: String,
+    val teacher: String,
     val present: Int,
     val absent: Int,
     val excused: Int,
@@ -97,15 +98,21 @@ data class SubjectStats(
     /** Пары, по которым есть отметка о посещении (без «пары не было»). */
     val counted: Int get() = present + absent + excused
     val percent: Int? get() = if (counted == 0) null else present * 100 / counted
+    val key: String get() = "$subject|$teacher"
 }
 
+/**
+ * Считает по паре «предмет + преподаватель»: у подгрупп преподаватели разные,
+ * поэтому чужая подгруппа не портит статистику своей. Карточки без отметок идут в конец.
+ */
 fun subjectStats(lessons: List<StoredLesson>, now: LocalDateTime): List<SubjectStats> =
     lessons
         .filter { lessonStarted(it.date, it.timeStart, now) }
-        .groupBy { it.subject }
-        .map { (subject, rows) ->
+        .groupBy { it.subject to it.teacher }
+        .map { (key, rows) ->
             SubjectStats(
-                subject = subject,
+                subject = key.first,
+                teacher = key.second,
                 present = rows.count { it.status == Attendance.PRESENT },
                 absent = rows.count { it.status == Attendance.ABSENT },
                 excused = rows.count { it.status == Attendance.EXCUSED },
@@ -113,4 +120,4 @@ fun subjectStats(lessons: List<StoredLesson>, now: LocalDateTime): List<SubjectS
                 cancelled = rows.count { it.status == Attendance.CANCELLED },
             )
         }
-        .sortedBy { it.subject }
+        .sortedWith(compareBy({ it.counted == 0 && it.cancelled == 0 }, { it.subject }, { it.teacher }))

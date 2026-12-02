@@ -28,7 +28,7 @@ fun StatsScreen(stats: List<SubjectStats>, modifier: Modifier = Modifier) {
         if (stats.isEmpty()) {
             item { Text("Пока нет начавшихся пар.") }
         } else {
-            items(stats, key = { it.subject }) { StatsCard(it) }
+            items(stats, key = { it.key }) { StatsCard(it) }
         }
     }
 }
@@ -38,6 +38,7 @@ private fun StatsCard(stats: SubjectStats) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stats.subject, style = MaterialTheme.typography.titleMedium)
+            Text(stats.teacher, style = MaterialTheme.typography.bodySmall)
             val percent = stats.percent
             if (percent == null) {
                 Text("Отметок пока нет", style = MaterialTheme.typography.bodyMedium)

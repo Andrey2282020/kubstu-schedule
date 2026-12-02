@@ -1,11 +1,14 @@
 package ru.fattum.schedule
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,7 +30,9 @@ import ru.fattum.schedule.core.dayItems
 import ru.fattum.schedule.core.subjectStats
 import ru.fattum.schedule.data.AppDatabase
 import ru.fattum.schedule.data.AttendanceRepository
+import ru.fattum.schedule.data.BackupRepository
 import ru.fattum.schedule.data.ReminderRepository
+import ru.fattum.schedule.data.syncSchedule
 import ru.fattum.schedule.data.ReminderScheduler
 import ru.fattum.schedule.widget.refreshWidgets
 import ru.fattum.schedule.data.ScheduleRepository
@@ -43,6 +48,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     private val repository = ScheduleRepository(application)
     private val attendance = AttendanceRepository(AppDatabase.get(application).dao())
     private val reminders = ReminderRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
+    private val backup = BackupRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
@@ -84,10 +90,8 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         if (_state.value.refreshing) return
         _state.update { it.copy(refreshing = true) }
         viewModelScope.launch {
-            repository.refresh()
+            syncSchedule(getApplication())
                 .onSuccess { fresh ->
-                    // Старый шаблон фиксирует всё начавшееся, и только потом заменяется новым
-                    _state.value.schedule?.let { attendance.freeze(it, LocalDateTime.now()) }
                     _state.update { it.copy(schedule = fresh, refreshing = false, error = null) }
                     refreshWidgets(getApplication())
                 }
@@ -119,4 +123,31 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteReminder(id: Long) = viewModelScope.launch { reminders.delete(id) }
+
+    /** Записывает резервную копию в выбранный файл; [onDone] получает текст для пользователя. */
+    fun exportBackup(uri: Uri, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            val message = runCatching {
+                val text = backup.export()
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!
+                        .bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                }
+            }.fold({ "Копия сохранена" }, { "Не удалось сохранить: ${it.message}" })
+            onDone(message)
+        }
+    }
+
+    fun importBackup(uri: Uri, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            val message = runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)!!
+                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }
+                backup.import(text).also { refreshWidgets(getApplication()) }.message
+            }.getOrElse { "Не удалось загрузить: ${it.message}" }
+            onDone(message)
+        }
+    }
 }

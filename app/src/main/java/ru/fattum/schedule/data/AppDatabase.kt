@@ -73,6 +73,12 @@ interface AppDao {
     suspend fun futureReminders(now: Long): List<ReminderEntity>
 
     @Query("SELECT * FROM lesson")
+    suspend fun allLessons(): List<LessonEntity>
+
+    @Query("SELECT * FROM reminder")
+    suspend fun allReminders(): List<ReminderEntity>
+
+    @Query("SELECT * FROM lesson")
     fun observeAll(): Flow<List<LessonEntity>>
 
     @Query("SELECT value FROM meta WHERE name = :name")

@@ -10,8 +10,8 @@ import ru.fattum.schedule.core.StoredLesson
 import ru.fattum.schedule.core.subjectStats
 
 class StatsTest {
-    private fun row(day: Int, subject: String, status: Attendance, start: String = "08:00") =
-        StoredLesson(LocalDate.of(2026, 12, day), 1, start, "09:30", subject, "лекция", "А", "1", status, "")
+    private fun row(day: Int, subject: String, status: Attendance, start: String = "08:00", teacher: String = "А") =
+        StoredLesson(LocalDate.of(2026, 12, day), 1, start, "09:30", subject, "лекция", teacher, "1", status, "")
 
     private val now = LocalDateTime.of(2026, 12, 10, 12, 0)
 
@@ -50,5 +50,21 @@ class StatsTest {
     @Test fun noMarksMeansNoPercent() {
         val stats = subjectStats(listOf(row(1, "Физика", Attendance.NONE)), now)
         assertNull(stats[0].percent)
+    }
+
+    @Test fun separatesTeachersOfSameSubject() {
+        val stats = subjectStats(
+            listOf(
+                row(1, "Физика", Attendance.PRESENT, teacher = "Иванов"),
+                row(2, "Физика", Attendance.PRESENT, teacher = "Иванов"),
+                row(1, "Физика", Attendance.NONE, teacher = "Петров"),
+            ),
+            now,
+        )
+        assertEquals(2, stats.size)
+        assertEquals("Иванов", stats[0].teacher) // с отметками идёт первым
+        assertEquals(100, stats[0].percent)
+        assertEquals("Петров", stats[1].teacher)
+        assertNull(stats[1].percent)
     }
 }
