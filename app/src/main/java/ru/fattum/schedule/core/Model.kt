@@ -1,0 +1,34 @@
+package ru.fattum.schedule.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Формат schedule.json с сервера: шаблон двух недель и якорь для чётности. */
+@Serializable
+data class Schedule(
+    val group: String,
+    @SerialName("fetched_at") val fetchedAt: String,
+    val anchor: Anchor,
+    val semester: Semester,
+    val weeks: Map<String, Map<String, List<Lesson>>>,
+)
+
+@Serializable
+data class Anchor(
+    val date: String,
+    @SerialName("week_is_odd") val weekIsOdd: Boolean,
+)
+
+@Serializable
+data class Semester(val starts: String, val ends: String)
+
+@Serializable
+data class Lesson(
+    val number: Int,
+    @SerialName("time_start") val timeStart: String,
+    @SerialName("time_end") val timeEnd: String,
+    val subject: String,
+    val type: String,
+    val teacher: String,
+    val room: String,
+)
