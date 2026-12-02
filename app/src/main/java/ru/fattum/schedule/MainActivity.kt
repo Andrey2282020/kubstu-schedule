@@ -84,8 +84,8 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = tab == 2,
                                 onClick = { tab = 2 },
-                                icon = { Text("💾") },
-                                label = { Text("Данные") },
+                                icon = { Text("⚙️") },
+                                label = { Text("Настройки") },
                             )
                         }
                     },
@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
                         StatsScreen(stats, Modifier.padding(padding))
                     } else {
                         DataScreen(
+                            defaultOffset = state.defaultOffset,
+                            onDefaultOffset = viewModel::setDefaultOffset,
                             onExport = { exportLauncher.launch("kubstu-backup-${LocalDate.now()}.json") },
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
                             modifier = Modifier.padding(padding),

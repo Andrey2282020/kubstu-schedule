@@ -53,6 +53,8 @@ import ru.fattum.schedule.core.REMINDER_OFFSETS
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.fetchedAtInstant
 import ru.fattum.schedule.core.isOddWeek
+import ru.fattum.schedule.core.semesterEnds
+import ru.fattum.schedule.core.semesterStarts
 import ru.fattum.schedule.core.offsetLabel
 import ru.fattum.schedule.core.triggerAtMillis
 
@@ -60,6 +62,7 @@ import ru.fattum.schedule.core.triggerAtMillis
 private const val CENTER_PAGE = 5000
 private const val PAGE_COUNT = CENTER_PAGE * 2 + 1
 
+private val shortFormat = DateTimeFormatter.ofPattern("d MMMM", Locale("ru"))
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru"))
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +90,7 @@ fun DayScreen(
     var reminderFor by remember { mutableStateOf<DayItem?>(null) }
     reminderFor?.let { item ->
         ReminderDialog(
+            defaultMinutes = state.defaultOffset,
             item = item,
             onSave = { text, minutes -> onAddReminder(item, text, minutes); reminderFor = null },
             onDismiss = { reminderFor = null },
@@ -134,6 +138,11 @@ fun DayScreen(
                             " · " + freshness(schedule),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    if (state.date > schedule.semesterEnds) {
+                        Text("Семестр закончился ${schedule.semesterEnds.format(shortFormat)}", style = MaterialTheme.typography.bodySmall)
+                    } else if (state.date < schedule.semesterStarts) {
+                        Text("Семестр начинается ${schedule.semesterStarts.format(shortFormat)}", style = MaterialTheme.typography.bodySmall)
+                    }
                     state.error?.let {
                         Text(
                             "Не удалось обновить: $it",
@@ -244,9 +253,9 @@ private fun LessonCard(
 /** Напоминание о дз: текст и за сколько до пары показать уведомление. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReminderDialog(item: DayItem, onSave: (String, Int) -> Unit, onDismiss: () -> Unit) {
+private fun ReminderDialog(defaultMinutes: Int, item: DayItem, onSave: (String, Int) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
-    var minutes by remember { mutableStateOf(60) }
+    var minutes by remember { mutableStateOf(defaultMinutes) }
     val now = System.currentTimeMillis()
     val inFuture = triggerAtMillis(item.date, item.timeStart, minutes) > now
     AlertDialog(

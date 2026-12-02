@@ -42,6 +42,7 @@ data class UiState(
     val date: LocalDate = LocalDate.now(),
     val refreshing: Boolean = false,
     val error: String? = null,
+    val defaultOffset: Int = 60,
 )
 
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
@@ -49,7 +50,8 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     private val attendance = AttendanceRepository(AppDatabase.get(application).dao())
     private val reminders = ReminderRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
     private val backup = BackupRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
-    private val _state = MutableStateFlow(UiState())
+    private val prefs = application.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(UiState(defaultOffset = prefs.getInt("default_offset", 60)))
     val state: StateFlow<UiState> = _state
 
     // Раз в минуту пересчитываем, какие пары уже начались
@@ -99,6 +101,11 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                     _state.update { it.copy(refreshing = false, error = e.message ?: "Не удалось обновить") }
                 }
         }
+    }
+
+    fun setDefaultOffset(minutes: Int) {
+        prefs.edit().putInt("default_offset", minutes).apply()
+        _state.update { it.copy(defaultOffset = minutes) }
     }
 
     fun setDate(date: LocalDate) = _state.update { if (it.date == date) it else it.copy(date = date) }

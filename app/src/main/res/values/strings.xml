@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Raspisanie</string>
+    <string name="app_name">Расписание</string>
     <string name="widget_description">Расписание на сегодня и завтра с отметками</string>
 </resources>
