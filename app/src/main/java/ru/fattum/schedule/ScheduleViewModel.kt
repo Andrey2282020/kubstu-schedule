@@ -5,14 +5,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -21,7 +20,9 @@ import kotlinx.coroutines.launch
 import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.Schedule
+import ru.fattum.schedule.core.SubjectStats
 import ru.fattum.schedule.core.dayItems
+import ru.fattum.schedule.core.subjectStats
 import ru.fattum.schedule.data.AppDatabase
 import ru.fattum.schedule.data.AttendanceRepository
 import ru.fattum.schedule.data.ScheduleRepository
@@ -33,11 +34,6 @@ data class UiState(
     val error: String? = null,
 )
 
-data class DayData(
-    val items: List<DayItem> = emptyList(),
-    val subjectNotes: Map<String, String> = emptyMap(),
-)
-
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ScheduleRepository(application)
     private val attendance = AttendanceRepository(AppDatabase.get(application).dao())
@@ -47,17 +43,16 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     // Раз в минуту пересчитываем, какие пары уже начались
     private val tick = flow { while (true) { emit(Unit); delay(60_000) } }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val day: StateFlow<DayData> = combine(
+    /** Пары на конкретную дату (для страниц пролистывания). */
+    fun dayFlow(date: LocalDate): Flow<List<DayItem>> = combine(
         _state.map { it.schedule }.distinctUntilChanged(),
-        _state.map { it.date }.distinctUntilChanged(),
-    ) { schedule, date -> schedule to date }
-        .flatMapLatest { (schedule, date) ->
-            combine(attendance.observeDay(date), attendance.observeSubjectNotes(), tick) { stored, notes, _ ->
-                DayData(dayItems(schedule, stored, date, LocalDateTime.now()), notes)
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, DayData())
+        attendance.observeDay(date),
+        tick,
+    ) { schedule, stored, _ -> dayItems(schedule, stored, date, LocalDateTime.now()) }
+
+    val stats: StateFlow<List<SubjectStats>> = combine(attendance.observeAll(), tick) { all, _ ->
+        subjectStats(all, LocalDateTime.now())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch {
@@ -85,9 +80,11 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setDate(date: LocalDate) = _state.update { if (it.date == date) it else it.copy(date = date) }
+
     fun shiftDay(days: Long) = _state.update { it.copy(date = it.date.plusDays(days)) }
 
-    fun goToday() = _state.update { it.copy(date = LocalDate.now()) }
+    fun goToday() = setDate(LocalDate.now())
 
     fun setStatus(item: DayItem, status: Attendance) {
         // Повторное нажатие на выбранное снимает отметку
@@ -96,7 +93,4 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setNote(item: DayItem, note: String) = viewModelScope.launch { attendance.setNote(item, note) }
-
-    fun setSubjectNote(subject: String, note: String) =
-        viewModelScope.launch { attendance.setSubjectNote(subject, note) }
 }

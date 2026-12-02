@@ -18,8 +18,8 @@ class AttendanceRepository(private val dao: AppDao) {
     fun observeDay(date: LocalDate): Flow<List<StoredLesson>> =
         dao.observeDay(date.toString()).map { rows -> rows.map { it.toStored() } }
 
-    fun observeSubjectNotes(): Flow<Map<String, String>> =
-        dao.observeSubjectNotes().map { rows -> rows.associate { it.subject to it.note } }
+    fun observeAll(): Flow<List<StoredLesson>> =
+        dao.observeAll().map { rows -> rows.map { it.toStored() } }
 
     /** Сохраняет начавшиеся пары по [schedule]. Вызывать до замены шаблона новым. */
     suspend fun freeze(schedule: Schedule, now: LocalDateTime) {
@@ -39,10 +39,6 @@ class AttendanceRepository(private val dao: AppDao) {
     suspend fun setNote(item: DayItem, note: String) {
         ensureRow(item)
         dao.setNote(item.date.toString(), item.number, item.teacher, note)
-    }
-
-    suspend fun setSubjectNote(subject: String, note: String) {
-        if (note.isBlank()) dao.deleteSubjectNote(subject) else dao.putSubjectNote(SubjectNoteEntity(subject, note))
     }
 
     // Пара ещё из шаблона: сохраняем её, чтобы отметка или заметка не потерялась

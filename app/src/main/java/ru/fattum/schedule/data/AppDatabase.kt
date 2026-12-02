@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "lesson", indices = [Index(value = ["date", "number", "teacher"], unique = true)])
@@ -27,9 +29,6 @@ data class LessonEntity(
     val status: String = "NONE",
     val note: String = "",
 )
-
-@Entity(tableName = "subject_note")
-data class SubjectNoteEntity(@PrimaryKey val subject: String, val note: String)
 
 @Entity(tableName = "meta")
 data class MetaEntity(@PrimaryKey val name: String, val value: String)
@@ -48,14 +47,8 @@ interface AppDao {
     @Query("UPDATE lesson SET note = :note WHERE date = :date AND number = :number AND teacher = :teacher")
     suspend fun setNote(date: String, number: Int, teacher: String, note: String)
 
-    @Query("SELECT * FROM subject_note")
-    fun observeSubjectNotes(): Flow<List<SubjectNoteEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun putSubjectNote(note: SubjectNoteEntity)
-
-    @Query("DELETE FROM subject_note WHERE subject = :subject")
-    suspend fun deleteSubjectNote(subject: String)
+    @Query("SELECT * FROM lesson")
+    fun observeAll(): Flow<List<LessonEntity>>
 
     @Query("SELECT value FROM meta WHERE name = :name")
     suspend fun getMeta(name: String): String?
@@ -65,8 +58,8 @@ interface AppDao {
 }
 
 @Database(
-    entities = [LessonEntity::class, SubjectNoteEntity::class, MetaEntity::class],
-    version = 1,
+    entities = [LessonEntity::class, MetaEntity::class],
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -77,7 +70,15 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "schedule.db")
+                .addMigrations(MIGRATION_1_2)
                 .build().also { instance = it }
         }
+    }
+}
+
+/** Заметки к предмету больше не нужны: удаляем таблицу, отметки не трогаем. */
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS subject_note")
     }
 }

@@ -84,3 +84,33 @@ fun Schedule.freezePlan(frozenThrough: LocalDate?, now: LocalDateTime): FreezePl
         .forEach { lessons += today to it }
     return FreezePlan(lessons, if (from <= last) last else frozenThrough)
 }
+
+/** Статистика посещаемости по предмету (учитываются только начавшиеся пары). */
+data class SubjectStats(
+    val subject: String,
+    val present: Int,
+    val absent: Int,
+    val excused: Int,
+    val unmarked: Int,
+    val cancelled: Int,
+) {
+    /** Пары, по которым есть отметка о посещении (без «пары не было»). */
+    val counted: Int get() = present + absent + excused
+    val percent: Int? get() = if (counted == 0) null else present * 100 / counted
+}
+
+fun subjectStats(lessons: List<StoredLesson>, now: LocalDateTime): List<SubjectStats> =
+    lessons
+        .filter { lessonStarted(it.date, it.timeStart, now) }
+        .groupBy { it.subject }
+        .map { (subject, rows) ->
+            SubjectStats(
+                subject = subject,
+                present = rows.count { it.status == Attendance.PRESENT },
+                absent = rows.count { it.status == Attendance.ABSENT },
+                excused = rows.count { it.status == Attendance.EXCUSED },
+                unmarked = rows.count { it.status == Attendance.NONE },
+                cancelled = rows.count { it.status == Attendance.CANCELLED },
+            )
+        }
+        .sortedBy { it.subject }
