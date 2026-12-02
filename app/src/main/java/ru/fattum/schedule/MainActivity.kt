@@ -5,6 +5,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import ru.fattum.schedule.core.formatTime
+import ru.fattum.schedule.core.lessonsOn
+import ru.fattum.schedule.core.parseTime
+import ru.fattum.schedule.data.setAlarms
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fattum.schedule.data.Notifications
 import java.time.LocalDate
+import ru.fattum.schedule.ui.AlarmScreen
 import ru.fattum.schedule.ui.DataScreen
 import ru.fattum.schedule.ui.DayScreen
 import ru.fattum.schedule.ui.StatsScreen
@@ -84,6 +91,12 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = tab == 2,
                                 onClick = { tab = 2 },
+                                icon = { Text("⏰") },
+                                label = { Text("Будильники") },
+                            )
+                            NavigationBarItem(
+                                selected = tab == 3,
+                                onClick = { tab = 3 },
                                 icon = { Text("⚙️") },
                                 label = { Text("Настройки") },
                             )
@@ -107,6 +120,15 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (tab == 1) {
                         StatsScreen(stats, Modifier.padding(padding))
+                    } else if (tab == 2) {
+                        val tomorrow = LocalDate.now().plusDays(1)
+                        val firstLesson = state.schedule?.lessonsOn(tomorrow)
+                            ?.mapNotNull { parseTime(it.timeStart) }?.minOrNull()
+                        AlarmScreen(
+                            hint = if (firstLesson != null) "Первая пара завтра в ${formatTime(firstLesson)}" else "Завтра пар нет",
+                            onSet = { times -> lifecycleScope.launch { toast(setAlarms(this@MainActivity, times)) } },
+                            modifier = Modifier.padding(padding),
+                        )
                     } else {
                         DataScreen(
                             defaultOffset = state.defaultOffset,
