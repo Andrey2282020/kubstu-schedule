@@ -18,13 +18,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.fattum.schedule.core.Attendance
+import ru.fattum.schedule.core.DayEntry
 import ru.fattum.schedule.core.DayItem
+import ru.fattum.schedule.core.Reminder
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.SubjectStats
 import ru.fattum.schedule.core.dayItems
 import ru.fattum.schedule.core.subjectStats
 import ru.fattum.schedule.data.AppDatabase
 import ru.fattum.schedule.data.AttendanceRepository
+import ru.fattum.schedule.data.ReminderRepository
+import ru.fattum.schedule.data.ReminderScheduler
 import ru.fattum.schedule.data.ScheduleRepository
 
 data class UiState(
@@ -37,18 +41,29 @@ data class UiState(
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ScheduleRepository(application)
     private val attendance = AttendanceRepository(AppDatabase.get(application).dao())
+    private val reminders = ReminderRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
     // Раз в минуту пересчитываем, какие пары уже начались
     private val tick = flow { while (true) { emit(Unit); delay(60_000) } }
 
-    /** Пары на конкретную дату (для страниц пролистывания). */
-    fun dayFlow(date: LocalDate): Flow<List<DayItem>> = combine(
+    /** Пары на конкретную дату вместе с напоминаниями (для страниц пролистывания). */
+    fun dayFlow(date: LocalDate): Flow<List<DayEntry>> = combine(
         _state.map { it.schedule }.distinctUntilChanged(),
         attendance.observeDay(date),
+        reminders.observeDay(date),
         tick,
-    ) { schedule, stored, _ -> dayItems(schedule, stored, date, LocalDateTime.now()) }
+    ) { schedule, stored, saved, _ ->
+        dayItems(schedule, stored, date, LocalDateTime.now()).map { item ->
+            DayEntry(
+                item,
+                saved.filter { it.number == item.number && it.teacher == item.teacher }
+                    .sortedBy { it.triggerAt }
+                    .map { Reminder(it.id, it.text, it.minutesBefore, it.triggerAt) },
+            )
+        }
+    }
 
     val stats: StateFlow<List<SubjectStats>> = combine(attendance.observeAll(), tick) { all, _ ->
         subjectStats(all, LocalDateTime.now())
@@ -93,4 +108,10 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setNote(item: DayItem, note: String) = viewModelScope.launch { attendance.setNote(item, note) }
+
+    fun addReminder(item: DayItem, text: String, minutesBefore: Int) {
+        viewModelScope.launch { reminders.add(item, text, minutesBefore) }
+    }
+
+    fun deleteReminder(id: Long) = viewModelScope.launch { reminders.delete(id) }
 }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,10 +47,14 @@ import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import ru.fattum.schedule.UiState
 import ru.fattum.schedule.core.Attendance
+import ru.fattum.schedule.core.DayEntry
 import ru.fattum.schedule.core.DayItem
+import ru.fattum.schedule.core.REMINDER_OFFSETS
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.fetchedAtInstant
 import ru.fattum.schedule.core.isOddWeek
+import ru.fattum.schedule.core.offsetLabel
+import ru.fattum.schedule.core.triggerAtMillis
 
 // Страницы пролистывания: по 5000 дней в обе стороны от сегодняшней даты
 private const val CENTER_PAGE = 5000
@@ -61,9 +66,12 @@ private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru"
 @Composable
 fun DayScreen(
     state: UiState,
-    dayFlow: (LocalDate) -> Flow<List<DayItem>>,
+    dayFlow: (LocalDate) -> Flow<List<DayEntry>>,
     onStatus: (DayItem, Attendance) -> Unit,
     onNote: (DayItem, String) -> Unit,
+    onAddReminder: (DayItem, String, Int) -> Unit,
+    onDeleteReminder: (Long) -> Unit,
+    onNeedNotifications: () -> Unit,
     onDate: (LocalDate) -> Unit,
     onShift: (Long) -> Unit,
     onToday: () -> Unit,
@@ -76,6 +84,14 @@ fun DayScreen(
 
     var editing by remember { mutableStateOf<Editing?>(null) }
     var showPicker by remember { mutableStateOf(false) }
+    var reminderFor by remember { mutableStateOf<DayItem?>(null) }
+    reminderFor?.let { item ->
+        ReminderDialog(
+            item = item,
+            onSave = { text, minutes -> onAddReminder(item, text, minutes); reminderFor = null },
+            onDismiss = { reminderFor = null },
+        )
+    }
     editing?.let { e ->
         NoteDialog(e.title, e.initial, onSave = { e.onSave(it); editing = null }, onDismiss = { editing = null })
     }
@@ -132,11 +148,13 @@ fun DayScreen(
                     val date = base.plusDays((page - CENTER_PAGE).toLong())
                     val items by remember(date) { dayFlow(date) }.collectAsStateWithLifecycle(emptyList())
                     DayPage(
-                        items = items,
+                        entries = items,
                         onStatus = onStatus,
                         onEditNote = { item ->
                             editing = Editing("Заметка к паре", item.note) { onNote(item, it) }
                         },
+                        onAddReminder = { item -> onNeedNotifications(); reminderFor = item },
+                        onDeleteReminder = onDeleteReminder,
                     )
                 }
             }
@@ -145,8 +163,14 @@ fun DayScreen(
 }
 
 @Composable
-private fun DayPage(items: List<DayItem>, onStatus: (DayItem, Attendance) -> Unit, onEditNote: (DayItem) -> Unit) {
-    if (items.isEmpty()) {
+private fun DayPage(
+    entries: List<DayEntry>,
+    onStatus: (DayItem, Attendance) -> Unit,
+    onEditNote: (DayItem) -> Unit,
+    onAddReminder: (DayItem) -> Unit,
+    onDeleteReminder: (Long) -> Unit,
+) {
+    if (entries.isEmpty()) {
         Text("Пар нет", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
         return
     }
@@ -155,8 +179,14 @@ private fun DayPage(items: List<DayItem>, onStatus: (DayItem, Attendance) -> Uni
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(items, key = { it.key }) { item ->
-            LessonCard(item, onStatus = { onStatus(item, it) }, onEditNote = { onEditNote(item) })
+        items(entries, key = { it.item.key }) { entry ->
+            LessonCard(
+                entry,
+                onStatus = { onStatus(entry.item, it) },
+                onEditNote = { onEditNote(entry.item) },
+                onAddReminder = { onAddReminder(entry.item) },
+                onDeleteReminder = onDeleteReminder,
+            )
         }
     }
 }
@@ -172,13 +202,30 @@ private val statusLabels = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LessonCard(item: DayItem, onStatus: (Attendance) -> Unit, onEditNote: () -> Unit) {
+private fun LessonCard(
+    entry: DayEntry,
+    onStatus: (Attendance) -> Unit,
+    onEditNote: () -> Unit,
+    onAddReminder: () -> Unit,
+    onDeleteReminder: (Long) -> Unit,
+) {
+    val item = entry.item
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text("${item.number}. ${item.timeStart}–${item.timeEnd}", style = MaterialTheme.typography.labelLarge)
             Text("${item.subject} (${item.type})", style = MaterialTheme.typography.titleMedium)
             Text("${item.teacher} · ${item.room}", style = MaterialTheme.typography.bodyMedium)
             if (item.note.isNotBlank()) Text("Заметка: ${item.note}", style = MaterialTheme.typography.bodyMedium)
+            entry.reminders.forEach { reminder ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "🔔 за ${offsetLabel(reminder.minutesBefore)}: ${reminder.text}",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = { onDeleteReminder(reminder.id) }) { Text("✕") }
+                }
+            }
             if (item.started) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     statusLabels.forEach { (status, label) ->
@@ -186,9 +233,59 @@ private fun LessonCard(item: DayItem, onStatus: (Attendance) -> Unit, onEditNote
                     }
                 }
             }
-            TextButton(onClick = onEditNote) { Text("Заметка к паре") }
+            Row {
+                TextButton(onClick = onEditNote) { Text("Заметка к паре") }
+                if (!item.started) TextButton(onClick = onAddReminder) { Text("Напомнить") }
+            }
         }
     }
+}
+
+/** Напоминание о дз: текст и за сколько до пары показать уведомление. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReminderDialog(item: DayItem, onSave: (String, Int) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var minutes by remember { mutableStateOf(60) }
+    val now = System.currentTimeMillis()
+    val inFuture = triggerAtMillis(item.date, item.timeStart, minutes) > now
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Напоминание: ${item.subject}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Что напомнить") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("Напомнить за", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    REMINDER_OFFSETS.forEach { offset ->
+                        FilterChip(
+                            selected = minutes == offset,
+                            onClick = { minutes = offset },
+                            label = { Text(offsetLabel(offset)) },
+                        )
+                    }
+                }
+                if (!inFuture) {
+                    Text(
+                        "Это время уже прошло, выберите меньше",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text.trim(), minutes) }, enabled = inFuture && text.isNotBlank()) {
+                Text("Сохранить")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
 }
 
 @Composable

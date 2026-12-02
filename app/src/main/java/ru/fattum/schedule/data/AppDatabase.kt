@@ -30,6 +30,19 @@ data class LessonEntity(
     val note: String = "",
 )
 
+@Entity(tableName = "reminder")
+data class ReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: String,
+    val number: Int,
+    val teacher: String,
+    val subject: String,
+    val timeStart: String,
+    val text: String,
+    val minutesBefore: Int,
+    val triggerAt: Long,
+)
+
 @Entity(tableName = "meta")
 data class MetaEntity(@PrimaryKey val name: String, val value: String)
 
@@ -47,6 +60,18 @@ interface AppDao {
     @Query("UPDATE lesson SET note = :note WHERE date = :date AND number = :number AND teacher = :teacher")
     suspend fun setNote(date: String, number: Int, teacher: String, note: String)
 
+    @Query("SELECT * FROM reminder WHERE date = :date")
+    fun observeReminders(date: String): Flow<List<ReminderEntity>>
+
+    @Insert
+    suspend fun insertReminder(reminder: ReminderEntity): Long
+
+    @Query("DELETE FROM reminder WHERE id = :id")
+    suspend fun deleteReminder(id: Long)
+
+    @Query("SELECT * FROM reminder WHERE triggerAt > :now")
+    suspend fun futureReminders(now: Long): List<ReminderEntity>
+
     @Query("SELECT * FROM lesson")
     fun observeAll(): Flow<List<LessonEntity>>
 
@@ -58,8 +83,8 @@ interface AppDao {
 }
 
 @Database(
-    entities = [LessonEntity::class, MetaEntity::class],
-    version = 2,
+    entities = [LessonEntity::class, ReminderEntity::class, MetaEntity::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -70,7 +95,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "schedule.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }
@@ -80,5 +105,18 @@ abstract class AppDatabase : RoomDatabase() {
 private val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("DROP TABLE IF EXISTS subject_note")
+    }
+}
+
+/** Напоминания о дз: новая таблица, остальные данные не затрагиваются. */
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `reminder` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`date` TEXT NOT NULL, `number` INTEGER NOT NULL, `teacher` TEXT NOT NULL, " +
+                "`subject` TEXT NOT NULL, `timeStart` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+                "`minutesBefore` INTEGER NOT NULL, `triggerAt` INTEGER NOT NULL)"
+        )
     }
 }
