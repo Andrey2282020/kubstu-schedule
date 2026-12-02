@@ -33,6 +33,10 @@ data class DayItem(
     val status: Attendance,
     val note: String,
     val started: Boolean,
+    /** Пара идёт прямо сейчас. */
+    val current: Boolean = false,
+    /** Пара уже закончилась. */
+    val finished: Boolean = false,
 ) {
     val key: String get() = "$date-$number-$teacher"
 }
@@ -42,6 +46,11 @@ fun lessonStarted(date: LocalDate, timeStart: String, now: LocalDateTime): Boole
     return date < today || (date == today && !LocalTime.parse(timeStart).isAfter(now.toLocalTime()))
 }
 
+fun lessonEnded(date: LocalDate, timeEnd: String, now: LocalDateTime): Boolean {
+    val today = now.toLocalDate()
+    return date < today || (date == today && !LocalTime.parse(timeEnd).isAfter(now.toLocalTime()))
+}
+
 /**
  * Пары дня: сохранённые + пары из шаблона, которых ещё нет в базе.
  * Прошедшие дни показываются только из базы, чтобы новый шаблон их не менял.
@@ -49,7 +58,9 @@ fun lessonStarted(date: LocalDate, timeStart: String, now: LocalDateTime): Boole
 fun dayItems(schedule: Schedule?, stored: List<StoredLesson>, date: LocalDate, now: LocalDateTime): List<DayItem> {
     val fromBase = stored.map {
         DayItem(it.date, it.number, it.timeStart, it.timeEnd, it.subject, it.type, it.teacher, it.room,
-            it.status, it.note, lessonStarted(it.date, it.timeStart, now))
+            it.status, it.note, lessonStarted(it.date, it.timeStart, now),
+            current = lessonStarted(it.date, it.timeStart, now) && !lessonEnded(it.date, it.timeEnd, now),
+            finished = lessonEnded(it.date, it.timeEnd, now))
     }
     val fromTemplate = if (schedule == null || date < now.toLocalDate()) {
         emptyList()
@@ -57,7 +68,9 @@ fun dayItems(schedule: Schedule?, stored: List<StoredLesson>, date: LocalDate, n
         schedule.lessonsOn(date)
             .filter { l -> stored.none { it.number == l.number && it.teacher == l.teacher } }
             .map { DayItem(date, it.number, it.timeStart, it.timeEnd, it.subject, it.type, it.teacher, it.room,
-                Attendance.NONE, "", lessonStarted(date, it.timeStart, now)) }
+                Attendance.NONE, "", lessonStarted(date, it.timeStart, now),
+                current = lessonStarted(date, it.timeStart, now) && !lessonEnded(date, it.timeEnd, now),
+                finished = lessonEnded(date, it.timeEnd, now)) }
     }
     return (fromBase + fromTemplate).sortedWith(compareBy({ it.number }, { it.teacher }))
 }

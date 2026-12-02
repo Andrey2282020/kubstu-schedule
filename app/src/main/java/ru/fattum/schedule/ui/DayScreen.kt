@@ -1,6 +1,9 @@
 package ru.fattum.schedule.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -53,6 +56,7 @@ import ru.fattum.schedule.core.REMINDER_OFFSETS
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.fetchedAtInstant
 import ru.fattum.schedule.core.isOddWeek
+import ru.fattum.schedule.core.lessonsOn
 import ru.fattum.schedule.core.semesterEnds
 import ru.fattum.schedule.core.semesterStarts
 import ru.fattum.schedule.core.offsetLabel
@@ -120,24 +124,29 @@ fun DayScreen(
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { onShift(-1) }) { Text("‹") }
-                    TextButton(onClick = onToday) { Text("Сегодня") }
-                    TextButton(onClick = { onShift(1) }) { Text("›") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        state.date.format(dateFormat).replaceFirstChar { it.uppercase() } + " ▾",
+                        modifier = Modifier.weight(1f).clickable { showPicker = true },
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    if (state.date != LocalDate.now()) TextButton(onClick = onToday) { Text("Сегодня") }
                 }
-                Text(
-                    state.date.format(dateFormat).replaceFirstChar { it.uppercase() } + " ▾",
-                    modifier = Modifier.clickable { showPicker = true },
-                    style = MaterialTheme.typography.titleLarge,
-                )
                 if (schedule == null) {
                     Text(state.error ?: "Загрузка…", Modifier.padding(top = 16.dp))
                 } else {
-                    Text(
-                        (if (schedule.isOddWeek(state.date)) "Нечётная неделя" else "Чётная неделя") +
-                            " · " + freshness(schedule),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (schedule.isOddWeek(state.date)) "Нечётная неделя" else "Чётная неделя",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(freshness(schedule), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (state.date > schedule.semesterEnds) {
                         Text("Семестр закончился ${schedule.semesterEnds.format(shortFormat)}", style = MaterialTheme.typography.bodySmall)
                     } else if (state.date < schedule.semesterStarts) {
@@ -151,6 +160,15 @@ fun DayScreen(
                         )
                     }
                 }
+            }
+            if (schedule != null) {
+                WeekStrip(
+                    selected = state.date,
+                    today = LocalDate.now(),
+                    hasLessons = { schedule.lessonsOn(it).isNotEmpty() },
+                    onPick = onDate,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
             if (schedule != null) {
                 HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
@@ -183,72 +201,38 @@ private fun DayPage(
         Text("Пар нет", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
         return
     }
+    val groups = entries.groupBy { it.item.number }.toSortedMap()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(entries, key = { it.item.key }) { entry ->
-            LessonCard(
-                entry,
-                onStatus = { onStatus(entry.item, it) },
-                onEditNote = { onEditNote(entry.item) },
-                onAddReminder = { onAddReminder(entry.item) },
-                onDeleteReminder = onDeleteReminder,
-            )
+        groups.forEach { (number, group) ->
+            if (group.size > 1) {
+                // Одна пара у нескольких подгрупп: показываем это явно
+                item(key = "group-$number") {
+                    val first = group.first().item
+                    Text(
+                        "$number пара · ${first.timeStart}–${first.timeEnd} · по подгруппам",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(group, key = { it.item.key }) { entry ->
+                LessonCard(
+                    entry,
+                    onStatus = { onStatus(entry.item, it) },
+                    onEditNote = { onEditNote(entry.item) },
+                    onAddReminder = { onAddReminder(entry.item) },
+                    onDeleteReminder = onDeleteReminder,
+                )
+            }
         }
     }
 }
 
 private class Editing(val title: String, val initial: String, val onSave: (String) -> Unit)
-
-private val statusLabels = listOf(
-    Attendance.PRESENT to "Был",
-    Attendance.ABSENT to "Не был",
-    Attendance.EXCUSED to "Уважительная",
-    Attendance.CANCELLED to "Пары не было",
-)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LessonCard(
-    entry: DayEntry,
-    onStatus: (Attendance) -> Unit,
-    onEditNote: () -> Unit,
-    onAddReminder: () -> Unit,
-    onDeleteReminder: (Long) -> Unit,
-) {
-    val item = entry.item
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("${item.number}. ${item.timeStart}–${item.timeEnd}", style = MaterialTheme.typography.labelLarge)
-            Text("${item.subject} (${item.type})", style = MaterialTheme.typography.titleMedium)
-            Text("${item.teacher} · ${item.room}", style = MaterialTheme.typography.bodyMedium)
-            if (item.note.isNotBlank()) Text("Заметка: ${item.note}", style = MaterialTheme.typography.bodyMedium)
-            entry.reminders.forEach { reminder ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "🔔 за ${offsetLabel(reminder.minutesBefore)}: ${reminder.text}",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    TextButton(onClick = { onDeleteReminder(reminder.id) }) { Text("✕") }
-                }
-            }
-            if (item.started) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    statusLabels.forEach { (status, label) ->
-                        FilterChip(selected = item.status == status, onClick = { onStatus(status) }, label = { Text(label) })
-                    }
-                }
-            }
-            Row {
-                TextButton(onClick = onEditNote) { Text("Заметка к паре") }
-                if (!item.started) TextButton(onClick = onAddReminder) { Text("Напомнить") }
-            }
-        }
-    }
-}
 
 /** Напоминание о дз: текст и за сколько до пары показать уведомление. */
 @OptIn(ExperimentalLayoutApi::class)

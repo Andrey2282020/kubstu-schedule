@@ -53,7 +53,7 @@ import ru.fattum.schedule.data.ScheduleRepository
 import ru.fattum.schedule.data.syncSchedule
 
 // Свои цвета: на оболочках вроде HyperOS цвета системной темы для виджетов недоступны
-private val textPrimary = ColorProvider(day = Color(0xFF1B1B1F), night = Color(0xFFE6E6EA))
+private val textPrimary = ColorProvider(day = Color(0xFF191C1A), night = Color(0xFFE1E3DF))
 private val textSecondary = ColorProvider(day = Color(0xFF5E636B), night = Color(0xFFA9ADB5))
 private val accent = ColorProvider(day = Color(0xFF1B7A4B), night = Color(0xFF7BD6A3))
 
@@ -188,7 +188,7 @@ private fun LessonRow(item: DayItem) {
         Text(
             item.timeStart,
             modifier = GlanceModifier.width(44.dp),
-            style = TextStyle(color = textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = if (item.current) accent else textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
         Column(GlanceModifier.defaultWeight()) {

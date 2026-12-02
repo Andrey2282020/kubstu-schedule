@@ -19,6 +19,7 @@ import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fattum.schedule.data.Notifications
 import java.time.LocalDate
@@ -80,31 +82,31 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = tab == 0,
                                 onClick = { tab = 0 },
-                                icon = { Text("📅") },
+                                icon = { Icon(painterResource(R.drawable.ic_nav_schedule), contentDescription = null) },
                                 label = { Text("Пары") },
                             )
                             NavigationBarItem(
                                 selected = tab == 1,
                                 onClick = { tab = 1 },
-                                icon = { Text("📊") },
+                                icon = { Icon(painterResource(R.drawable.ic_nav_stats), contentDescription = null) },
                                 label = { Text("Статистика") },
                             )
                             NavigationBarItem(
                                 selected = tab == 2,
                                 onClick = { tab = 2 },
-                                icon = { Text("🎓") },
+                                icon = { Icon(painterResource(R.drawable.ic_nav_exams), contentDescription = null) },
                                 label = { Text("Экзамены") },
                             )
                             NavigationBarItem(
                                 selected = tab == 3,
                                 onClick = { tab = 3 },
-                                icon = { Text("⏰") },
+                                icon = { Icon(painterResource(R.drawable.ic_nav_alarm), contentDescription = null) },
                                 label = { Text("Будильник") },
                             )
                             NavigationBarItem(
                                 selected = tab == 4,
                                 onClick = { tab = 4 },
-                                icon = { Text("⚙️") },
+                                icon = { Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null) },
                                 label = { Text("Настройки") },
                             )
                         }
