@@ -1,0 +1,86 @@
+package ru.fattum.schedule.core
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+enum class Attendance { NONE, PRESENT, ABSENT, EXCUSED, CANCELLED }
+
+/** Пара, сохранённая на телефоне: после сохранения смена шаблона её не меняет. */
+data class StoredLesson(
+    val date: LocalDate,
+    val number: Int,
+    val timeStart: String,
+    val timeEnd: String,
+    val subject: String,
+    val type: String,
+    val teacher: String,
+    val room: String,
+    val status: Attendance,
+    val note: String,
+)
+
+/** Пара для показа: либо сохранённая, либо ещё только из шаблона. */
+data class DayItem(
+    val date: LocalDate,
+    val number: Int,
+    val timeStart: String,
+    val timeEnd: String,
+    val subject: String,
+    val type: String,
+    val teacher: String,
+    val room: String,
+    val status: Attendance,
+    val note: String,
+    val started: Boolean,
+) {
+    val key: String get() = "$date-$number-$teacher"
+}
+
+fun lessonStarted(date: LocalDate, timeStart: String, now: LocalDateTime): Boolean {
+    val today = now.toLocalDate()
+    return date < today || (date == today && !LocalTime.parse(timeStart).isAfter(now.toLocalTime()))
+}
+
+/**
+ * Пары дня: сохранённые + пары из шаблона, которых ещё нет в базе.
+ * Прошедшие дни показываются только из базы, чтобы новый шаблон их не менял.
+ */
+fun dayItems(schedule: Schedule?, stored: List<StoredLesson>, date: LocalDate, now: LocalDateTime): List<DayItem> {
+    val fromBase = stored.map {
+        DayItem(it.date, it.number, it.timeStart, it.timeEnd, it.subject, it.type, it.teacher, it.room,
+            it.status, it.note, lessonStarted(it.date, it.timeStart, now))
+    }
+    val fromTemplate = if (schedule == null || date < now.toLocalDate()) {
+        emptyList()
+    } else {
+        schedule.lessonsOn(date)
+            .filter { l -> stored.none { it.number == l.number && it.teacher == l.teacher } }
+            .map { DayItem(date, it.number, it.timeStart, it.timeEnd, it.subject, it.type, it.teacher, it.room,
+                Attendance.NONE, "", lessonStarted(date, it.timeStart, now)) }
+    }
+    return (fromBase + fromTemplate).sortedWith(compareBy({ it.number }, { it.teacher }))
+}
+
+/** Что нужно сохранить в базу и до какого дня включительно всё уже сохранено. */
+data class FreezePlan(val lessons: List<Pair<LocalDate, Lesson>>, val frozenThrough: LocalDate?)
+
+/**
+ * Пары, которые уже начались, по текущему шаблону. Вызывать ДО замены шаблона новым,
+ * тогда изменения расписания затронут только будущие пары.
+ */
+fun Schedule.freezePlan(frozenThrough: LocalDate?, now: LocalDateTime): FreezePlan {
+    val today = now.toLocalDate()
+    val last = minOf(today.minusDays(1), semesterEnds)
+    val from = frozenThrough?.plusDays(1) ?: semesterStarts
+    val lessons = mutableListOf<Pair<LocalDate, Lesson>>()
+    var day = from
+    while (day <= last) {
+        lessonsOn(day).forEach { lessons += day to it }
+        day = day.plusDays(1)
+    }
+    lessonsOn(today)
+        .filter { lessonStarted(today, it.timeStart, now) }
+        .forEach { lessons += today to it }
+    return FreezePlan(lessons, if (from <= last) last else frozenThrough)
+}

@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -23,6 +28,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,11 +39,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import ru.fattum.schedule.core.Lesson
+import ru.fattum.schedule.core.Attendance
+import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.fetchedAtInstant
 import ru.fattum.schedule.core.isOddWeek
-import ru.fattum.schedule.core.lessonsOn
 import ru.fattum.schedule.ui.theme.RaspisanieTheme
 
 class MainActivity : ComponentActivity() {
@@ -47,9 +55,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             RaspisanieTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val day by viewModel.day.collectAsStateWithLifecycle()
                 Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
                     DayScreen(
                         state = state,
+                        day = day,
+                        onStatus = viewModel::setStatus,
+                        onNote = viewModel::setNote,
+                        onSubjectNote = viewModel::setSubjectNote,
                         onPrev = { viewModel.shiftDay(-1) },
                         onNext = { viewModel.shiftDay(1) },
                         onToday = viewModel::goToday,
@@ -68,6 +81,10 @@ private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru"
 @Composable
 fun DayScreen(
     state: UiState,
+    day: DayData,
+    onStatus: (DayItem, Attendance) -> Unit,
+    onNote: (DayItem, String) -> Unit,
+    onSubjectNote: (String, String) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit,
@@ -75,6 +92,10 @@ fun DayScreen(
     modifier: Modifier = Modifier,
 ) {
     val schedule = state.schedule
+    var editing by remember { mutableStateOf<Editing?>(null) }
+    editing?.let { e ->
+        NoteDialog(e.title, e.initial, onSave = { e.onSave(it); editing = null }, onDismiss = { editing = null })
+    }
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -97,7 +118,7 @@ fun DayScreen(
             state.error?.let {
                 Text("Не удалось обновить: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            val lessons = schedule.lessonsOn(state.date)
+            val lessons = day.items
             if (lessons.isEmpty()) {
                 Text("Пар нет", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodyLarge)
             } else {
@@ -105,22 +126,79 @@ fun DayScreen(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(lessons) { LessonCard(it) }
+                    items(lessons, key = { it.key }) { item ->
+                        LessonCard(
+                            item = item,
+                            subjectNote = day.subjectNotes[item.subject].orEmpty(),
+                            onStatus = { onStatus(item, it) },
+                            onEditNote = {
+                                editing = Editing("Заметка к паре", item.note) { onNote(item, it) }
+                            },
+                            onEditSubjectNote = {
+                                editing = Editing("Заметка к предмету", day.subjectNotes[item.subject].orEmpty()) {
+                                    onSubjectNote(item.subject, it)
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+private class Editing(val title: String, val initial: String, val onSave: (String) -> Unit)
+
+private val statusLabels = listOf(
+    Attendance.PRESENT to "Был",
+    Attendance.ABSENT to "Не был",
+    Attendance.EXCUSED to "Уважительная",
+    Attendance.CANCELLED to "Пары не было",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LessonCard(lesson: Lesson) {
+private fun LessonCard(
+    item: DayItem,
+    subjectNote: String,
+    onStatus: (Attendance) -> Unit,
+    onEditNote: () -> Unit,
+    onEditSubjectNote: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text("${lesson.number}. ${lesson.timeStart}–${lesson.timeEnd}", style = MaterialTheme.typography.labelLarge)
-            Text("${lesson.subject} (${lesson.type})", style = MaterialTheme.typography.titleMedium)
-            Text("${lesson.teacher} · ${lesson.room}", style = MaterialTheme.typography.bodyMedium)
+            Text("${item.number}. ${item.timeStart}–${item.timeEnd}", style = MaterialTheme.typography.labelLarge)
+            Text("${item.subject} (${item.type})", style = MaterialTheme.typography.titleMedium)
+            Text("${item.teacher} · ${item.room}", style = MaterialTheme.typography.bodyMedium)
+            if (item.note.isNotBlank()) Text("Заметка: ${item.note}", style = MaterialTheme.typography.bodyMedium)
+            if (subjectNote.isNotBlank()) {
+                Text("К предмету: $subjectNote", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (item.started) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    statusLabels.forEach { (status, label) ->
+                        FilterChip(selected = item.status == status, onClick = { onStatus(status) }, label = { Text(label) })
+                    }
+                }
+            }
+            Row {
+                TextButton(onClick = onEditNote) { Text("Заметка к паре") }
+                TextButton(onClick = onEditSubjectNote) { Text("К предмету") }
+            }
         }
     }
+}
+
+@Composable
+private fun NoteDialog(title: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = { onSave(text.trim()) }) { Text("Сохранить") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
 }
 
 private fun freshness(schedule: Schedule): String {
