@@ -9,6 +9,7 @@ import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import ru.fattum.schedule.widget.refreshWidgets
 
 private const val EXTRA_ID = "id"
 private const val EXTRA_TITLE = "title"
@@ -71,6 +72,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 ReminderScheduler(context.applicationContext)
                     .rescheduleAll(AppDatabase.get(context).dao())
+                refreshWidgets(context.applicationContext)
             } finally {
                 pending.finish()
             }

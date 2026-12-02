@@ -14,6 +14,8 @@ import ru.fattum.schedule.core.Semester
 import ru.fattum.schedule.core.StoredLesson
 import ru.fattum.schedule.core.dayItems
 import ru.fattum.schedule.core.freezePlan
+import ru.fattum.schedule.core.nextWidgetChange
+import ru.fattum.schedule.core.widgetStartDate
 
 class AttendanceLogicTest {
     private fun lesson(number: Int, start: String, end: String, teacher: String = "А") =
@@ -87,5 +89,17 @@ class AttendanceLogicTest {
         val items = dayItems(schedule, stored, LocalDate.of(2026, 12, 2), at(2, "10:00"))
         assertEquals(1, items.size)
         assertEquals(Attendance.ABSENT, items[0].status)
+    }
+
+    // Чётная среда 2026-12-02: одна пара 09:40-11:10 (грация 60 минут)
+    @Test fun widgetChangesAtLessonStartThenAfterGraceThenMidnight() {
+        assertEquals(at(2, "09:40"), schedule.nextWidgetChange(at(2, "07:00")))
+        assertEquals(at(2, "12:11"), schedule.nextWidgetChange(at(2, "09:40")))
+        assertEquals(LocalDateTime.of(2026, 12, 3, 0, 0), schedule.nextWidgetChange(at(2, "12:11")))
+    }
+
+    @Test fun widgetShowsTomorrowOnlyAfterGrace() {
+        assertEquals(LocalDate.of(2026, 12, 2), schedule.widgetStartDate(at(2, "12:10")))
+        assertEquals(LocalDate.of(2026, 12, 3), schedule.widgetStartDate(at(2, "12:11")))
     }
 }

@@ -37,5 +37,22 @@ fun Schedule.lessonsOn(date: LocalDate): List<Lesson> {
 fun Schedule.widgetStartDate(now: java.time.LocalDateTime, graceMinutes: Long = 60): LocalDate {
     val today = now.toLocalDate()
     val last = lessonsOn(today).maxOfOrNull { java.time.LocalTime.parse(it.timeEnd) } ?: return today.plusDays(1)
-    return if (now.toLocalTime() > last.plusMinutes(graceMinutes)) today.plusDays(1) else today
+    return if (now > java.time.LocalDateTime.of(today, last).plusMinutes(graceMinutes)) today.plusDays(1) else today
+}
+
+/**
+ * Когда виджету нужно обновиться в следующий раз: начало очередной пары
+ * (появляются кнопки отметки), момент переключения на завтра или полночь.
+ */
+fun Schedule.nextWidgetChange(now: java.time.LocalDateTime, graceMinutes: Long = 60): java.time.LocalDateTime {
+    val today = now.toLocalDate()
+    val lessons = lessonsOn(today)
+    val candidates = buildList {
+        lessons.forEach { add(java.time.LocalDateTime.of(today, java.time.LocalTime.parse(it.timeStart))) }
+        lessons.maxOfOrNull { java.time.LocalTime.parse(it.timeEnd) }?.let {
+            add(java.time.LocalDateTime.of(today, it).plusMinutes(graceMinutes + 1))
+        }
+        add(today.plusDays(1).atStartOfDay())
+    }
+    return candidates.filter { it > now }.min()
 }

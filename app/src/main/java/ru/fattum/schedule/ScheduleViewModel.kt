@@ -29,6 +29,7 @@ import ru.fattum.schedule.data.AppDatabase
 import ru.fattum.schedule.data.AttendanceRepository
 import ru.fattum.schedule.data.ReminderRepository
 import ru.fattum.schedule.data.ReminderScheduler
+import ru.fattum.schedule.widget.refreshWidgets
 import ru.fattum.schedule.data.ScheduleRepository
 
 data class UiState(
@@ -88,6 +89,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                     // Старый шаблон фиксирует всё начавшееся, и только потом заменяется новым
                     _state.value.schedule?.let { attendance.freeze(it, LocalDateTime.now()) }
                     _state.update { it.copy(schedule = fresh, refreshing = false, error = null) }
+                    refreshWidgets(getApplication())
                 }
                 .onFailure { e ->
                     _state.update { it.copy(refreshing = false, error = e.message ?: "Не удалось обновить") }
@@ -104,7 +106,10 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     fun setStatus(item: DayItem, status: Attendance) {
         // Повторное нажатие на выбранное снимает отметку
         val new = if (item.status == status) Attendance.NONE else status
-        viewModelScope.launch { attendance.setStatus(item, new) }
+        viewModelScope.launch {
+            attendance.setStatus(item, new)
+            refreshWidgets(getApplication())
+        }
     }
 
     fun setNote(item: DayItem, note: String) = viewModelScope.launch { attendance.setNote(item, note) }
