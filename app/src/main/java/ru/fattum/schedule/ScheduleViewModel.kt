@@ -26,6 +26,7 @@ import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.ExamList
 import ru.fattum.schedule.core.Reminder
 import ru.fattum.schedule.core.Schedule
+import ru.fattum.schedule.core.StoredLesson
 import ru.fattum.schedule.core.SubjectStats
 import ru.fattum.schedule.core.dayItems
 import ru.fattum.schedule.core.subjectStats
@@ -88,6 +89,10 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
             )
         }
     }
+
+    /** Все сохранённые пары: для списка по предмету на экране статистики. */
+    val lessons: StateFlow<List<StoredLesson>> =
+        attendance.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val stats: StateFlow<List<SubjectStats>> = combine(attendance.observeAll(), tick) { all, _ ->
         subjectStats(all, LocalDateTime.now())

@@ -1,6 +1,11 @@
 package ru.fattum.schedule.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -54,5 +59,30 @@ fun AppCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(borderWidth, borderColor),
         content = content,
+    )
+}
+
+fun lessonTypeLabel(type: String): String = type.replaceFirstChar { it.uppercase() }
+
+fun statusLabel(status: Attendance): String = when (status) {
+    Attendance.PRESENT -> "Был"
+    Attendance.ABSENT -> "Не был"
+    Attendance.EXCUSED -> "Уважительная"
+    Attendance.CANCELLED -> "Пары не было"
+    Attendance.NONE -> "Не отмечено"
+}
+
+/** Небольшой цветной ярлык: тип пары или статус. */
+@Composable
+fun Tag(text: String, color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.15f))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
     )
 }

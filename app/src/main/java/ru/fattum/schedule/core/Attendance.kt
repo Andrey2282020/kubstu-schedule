@@ -107,6 +107,8 @@ data class SubjectStats(
     val excused: Int,
     val unmarked: Int,
     val cancelled: Int,
+    /** Типы пар этого преподавателя по предмету (лекция, практика, лабораторная). */
+    val types: List<String> = emptyList(),
 ) {
     /** Пары, по которым есть отметка о посещении (без «пары не было»). */
     val counted: Int get() = present + absent + excused
@@ -131,6 +133,12 @@ fun subjectStats(lessons: List<StoredLesson>, now: LocalDateTime): List<SubjectS
                 excused = rows.count { it.status == Attendance.EXCUSED },
                 unmarked = rows.count { it.status == Attendance.NONE },
                 cancelled = rows.count { it.status == Attendance.CANCELLED },
+                types = rows.map { it.type }.distinct().sorted(),
             )
         }
         .sortedWith(compareBy({ it.counted == 0 && it.cancelled == 0 }, { it.subject }, { it.teacher }))
+
+/** Начавшиеся пары одного предмета у одного преподавателя, от новых к старым. */
+fun subjectLessons(all: List<StoredLesson>, subject: String, teacher: String, now: LocalDateTime): List<StoredLesson> =
+    all.filter { it.subject == subject && it.teacher == teacher && lessonStarted(it.date, it.timeStart, now) }
+        .sortedWith(compareByDescending<StoredLesson> { it.date }.thenByDescending { it.number })

@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
             RaspisanieTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val stats by viewModel.stats.collectAsStateWithLifecycle()
+                val lessons by viewModel.lessons.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableIntStateOf(0) }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -131,7 +132,12 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(padding),
                         )
                     } else if (currentTab == 1) {
-                        StatsScreen(stats, Modifier.padding(padding))
+                        StatsScreen(
+                            stats = stats,
+                            lessons = lessons,
+                            onOpenDay = { viewModel.setDate(it); tab = 0 },
+                            modifier = Modifier.padding(padding),
+                        )
                     } else if (currentTab == 2) {
                         ExamsScreen(state.exams, Modifier.padding(padding))
                     } else if (currentTab == 3) {

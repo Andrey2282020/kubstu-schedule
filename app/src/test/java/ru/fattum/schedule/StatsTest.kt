@@ -67,4 +67,21 @@ class StatsTest {
         assertEquals("Петров", stats[1].teacher)
         assertNull(stats[1].percent)
     }
+
+    @Test fun collectsTypesPerTeacher() {
+        val lecture = row(1, "Физика", Attendance.PRESENT, teacher = "Иванов")
+        val practice = lecture.copy(date = LocalDate.of(2026, 12, 2), type = "практика")
+        val stats = subjectStats(listOf(lecture, practice), now)
+        assertEquals(listOf("лекция", "практика"), stats.single().types)
+    }
+
+    @Test fun subjectLessonsAreNewestFirstAndStartedOnly() {
+        val all = listOf(
+            row(1, "Физика", Attendance.PRESENT), row(3, "Физика", Attendance.ABSENT),
+            row(2, "Физика", Attendance.NONE, teacher = "Б"), row(20, "Физика", Attendance.NONE),
+            row(2, "Алгебра", Attendance.PRESENT),
+        )
+        val lessons = ru.fattum.schedule.core.subjectLessons(all, "Физика", "А", now)
+        assertEquals(listOf(3, 1), lessons.map { it.date.dayOfMonth })
+    }
 }
