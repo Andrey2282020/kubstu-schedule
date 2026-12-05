@@ -19,6 +19,7 @@ import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.Crossfade
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -112,7 +113,8 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) { padding ->
-                    if (tab == 0) {
+                    Crossfade(targetState = tab, label = "tab") { currentTab ->
+                    if (currentTab == 0) {
                         DayScreen(
                             state = state,
                             dayFlow = viewModel::dayFlow,
@@ -124,14 +126,15 @@ class MainActivity : ComponentActivity() {
                             onDate = viewModel::setDate,
                             onShift = viewModel::shiftDay,
                             onToday = viewModel::goToday,
+                            onMarkDay = { viewModel.markDayPresent(state.date, ::toast) },
                             onRefresh = viewModel::refresh,
                             modifier = Modifier.padding(padding),
                         )
-                    } else if (tab == 1) {
+                    } else if (currentTab == 1) {
                         StatsScreen(stats, Modifier.padding(padding))
-                    } else if (tab == 2) {
+                    } else if (currentTab == 2) {
                         ExamsScreen(state.exams, Modifier.padding(padding))
-                    } else if (tab == 3) {
+                    } else if (currentTab == 3) {
                         val tomorrow = LocalDate.now().plusDays(1)
                         val firstLesson = state.schedule?.lessonsOn(tomorrow)
                             ?.mapNotNull { parseTime(it.timeStart) }?.minOrNull()
@@ -144,10 +147,16 @@ class MainActivity : ComponentActivity() {
                         DataScreen(
                             defaultOffset = state.defaultOffset,
                             onDefaultOffset = viewModel::setDefaultOffset,
+                            promptsEnabled = state.promptsEnabled,
+                            onPromptsEnabled = {
+                                viewModel.setPromptsEnabled(it)
+                                if (it) ensureNotificationPermission()
+                            },
                             onExport = { exportLauncher.launch("kubstu-backup-${LocalDate.now()}.json") },
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
                             modifier = Modifier.padding(padding),
                         )
+                    }
                     }
                 }
             }

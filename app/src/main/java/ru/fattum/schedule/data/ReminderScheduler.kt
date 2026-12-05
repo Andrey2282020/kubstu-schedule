@@ -73,6 +73,7 @@ class BootReceiver : BroadcastReceiver() {
                 ReminderScheduler(context.applicationContext)
                     .rescheduleAll(AppDatabase.get(context).dao())
                 refreshWidgets(context.applicationContext)
+                scheduleNextAttendancePrompt(context.applicationContext)
             } finally {
                 pending.finish()
             }

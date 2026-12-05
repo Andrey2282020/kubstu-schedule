@@ -1,5 +1,6 @@
 package ru.fattum.schedule.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +43,7 @@ fun WeekStrip(
             val isSelected = date == selected
             val isToday = date == today
             val primary = MaterialTheme.colorScheme.primary
+            val circle by animateColorAsState(if (isSelected) primary else primary.copy(alpha = 0f), label = "day")
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -59,7 +62,7 @@ fun WeekStrip(
                         .padding(vertical = 2.dp)
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(if (isSelected) primary else Color.Transparent)
+                        .background(circle)
                         .then(if (isToday && !isSelected) Modifier.border(1.5.dp, primary, CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {

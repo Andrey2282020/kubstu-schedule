@@ -1,5 +1,6 @@
 package ru.fattum.schedule.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,12 +50,13 @@ fun LessonCard(
     onEditNote: () -> Unit,
     onAddReminder: () -> Unit,
     onDeleteReminder: (Long) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val item = entry.item
     val typeColor = lessonTypeColor(item.type)
     val primary = MaterialTheme.colorScheme.primary
     AppCard(
-        modifier = Modifier.fillMaxWidth().alpha(if (item.finished) 0.82f else 1f),
+        modifier = modifier.fillMaxWidth().alpha(if (item.finished) 0.82f else 1f),
         borderWidth = if (item.current) 2.dp else 1.dp,
         borderColor = if (item.current) primary else MaterialTheme.colorScheme.outlineVariant,
     ) {
@@ -126,12 +129,16 @@ fun LessonCard(
 @Composable
 private fun StatusButton(label: String, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(10.dp)
+    // Плавная смена цвета при выборе отметки
+    val fill by animateColorAsState(if (selected) color.copy(alpha = 0.16f) else color.copy(alpha = 0f), label = "fill")
+    val stroke by animateColorAsState(if (selected) color else MaterialTheme.colorScheme.outlineVariant, label = "stroke")
+    val textColor by animateColorAsState(if (selected) color else MaterialTheme.colorScheme.onSurface, label = "text")
     Box(
         modifier = modifier
             .height(36.dp)
             .clip(shape)
-            .background(if (selected) color.copy(alpha = 0.16f) else Color.Transparent)
-            .border(1.dp, if (selected) color else MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(fill)
+            .border(1.dp, stroke, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -140,7 +147,7 @@ private fun StatusButton(label: String, selected: Boolean, color: Color, onClick
             fontSize = 13.sp,
             maxLines = 1,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = if (selected) color else MaterialTheme.colorScheme.onSurface,
+            color = textColor,
         )
     }
 }

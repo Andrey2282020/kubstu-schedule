@@ -31,6 +31,13 @@ import ru.fattum.schedule.core.dayItems
 import ru.fattum.schedule.core.subjectStats
 import ru.fattum.schedule.data.AppDatabase
 import ru.fattum.schedule.data.AttendanceRepository
+import ru.fattum.schedule.data.PREF_PROMPTS
+import ru.fattum.schedule.data.cancelAttendancePrompt
+import ru.fattum.schedule.data.scheduleNextAttendancePrompt
+import ru.fattum.schedule.core.dayMarkTargets
+import ru.fattum.schedule.core.promptNotificationId
+import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.flow.first
 import ru.fattum.schedule.data.BackupRepository
 import ru.fattum.schedule.data.ExamRepository
 import ru.fattum.schedule.data.ReminderRepository
@@ -46,6 +53,7 @@ data class UiState(
     val error: String? = null,
     val defaultOffset: Int = 60,
     val exams: ExamList? = null,
+    val promptsEnabled: Boolean = true,
 )
 
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
@@ -55,7 +63,10 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     private val examRepository = ExamRepository(application)
     private val backup = BackupRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
     private val prefs = application.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(UiState(defaultOffset = prefs.getInt("default_offset", 60)))
+    private val _state = MutableStateFlow(UiState(
+        defaultOffset = prefs.getInt("default_offset", 60),
+        promptsEnabled = prefs.getBoolean(PREF_PROMPTS, true),
+    ))
     val state: StateFlow<UiState> = _state
 
     // Раз в минуту пересчитываем, какие пары уже начались
@@ -88,6 +99,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 attendance.freeze(cached, LocalDateTime.now())
                 _state.update { it.copy(schedule = cached) }
             }
+            scheduleNextAttendancePrompt(getApplication())
             examRepository.cached()?.let { cached -> _state.update { it.copy(exams = cached) } }
             refresh()
         }
@@ -105,6 +117,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 .onSuccess { fresh ->
                     _state.update { it.copy(schedule = fresh, refreshing = false, error = null) }
                     refreshWidgets(getApplication())
+                    scheduleNextAttendancePrompt(getApplication())
                 }
                 .onFailure { e ->
                     _state.update { it.copy(refreshing = false, error = e.message ?: "Не удалось обновить") }
@@ -115,6 +128,31 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     fun setDefaultOffset(minutes: Int) {
         prefs.edit().putInt("default_offset", minutes).apply()
         _state.update { it.copy(defaultOffset = minutes) }
+    }
+
+    fun setPromptsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(PREF_PROMPTS, enabled).apply()
+        _state.update { it.copy(promptsEnabled = enabled) }
+        viewModelScope.launch {
+            if (enabled) scheduleNextAttendancePrompt(getApplication()) else cancelAttendancePrompt(getApplication())
+        }
+    }
+
+    /** «Все были»: отмечает начавшиеся пары дня без отметки; в подгруппах только свою, если она ясна по истории. */
+    fun markDayPresent(date: LocalDate, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            val items = dayItems(_state.value.schedule, attendance.observeDay(date).first(), date, LocalDateTime.now())
+            val plan = dayMarkTargets(items, attendance.observeAll().first())
+            plan.targets.forEach { attendance.setStatus(it, Attendance.PRESENT) }
+            if (plan.targets.isNotEmpty()) refreshWidgets(getApplication())
+            onDone(
+                when {
+                    plan.targets.isEmpty() && plan.skipped == 0 -> "Нет начавшихся пар без отметки"
+                    else -> "Отмечено «Был»: ${plan.targets.size}" +
+                        if (plan.skipped > 0) ", пропущено ${plan.skipped} (не ясно, какая подгруппа)" else ""
+                },
+            )
+        }
     }
 
     fun setDate(date: LocalDate) = _state.update { if (it.date == date) it else it.copy(date = date) }
@@ -128,6 +166,8 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         val new = if (item.status == status) Attendance.NONE else status
         viewModelScope.launch {
             attendance.setStatus(item, new)
+            // Отметили сами: вопрос в уведомлении больше не нужен
+            NotificationManagerCompat.from(getApplication<Application>()).cancel(promptNotificationId(item.date, item.number))
             refreshWidgets(getApplication())
         }
     }

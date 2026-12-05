@@ -47,6 +47,8 @@
         </receiver>
 
         <receiver android:name=".widget.WidgetAlarmReceiver" android:exported="false" />
+        <receiver android:name=".data.AttendancePromptReceiver" android:exported="false" />
+        <receiver android:name=".data.AttendanceActionReceiver" android:exported="false" />
 
         <receiver android:name=".data.BootReceiver" android:exported="true">
             <intent-filter>

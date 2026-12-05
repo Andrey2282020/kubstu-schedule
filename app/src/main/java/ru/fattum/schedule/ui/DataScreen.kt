@@ -11,7 +11,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,6 +26,8 @@ import ru.fattum.schedule.core.offsetLabel
 fun DataScreen(
     defaultOffset: Int,
     onDefaultOffset: (Int) -> Unit,
+    promptsEnabled: Boolean,
+    onPromptsEnabled: (Boolean) -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -41,6 +46,17 @@ fun DataScreen(
                     label = { Text(offsetLabel(offset)) },
                 )
             }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Спрашивать об отметке после пары", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Через 5 минут после конца пары придёт уведомление с кнопками «Был» и «Не был».",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = promptsEnabled, onCheckedChange = onPromptsEnabled)
         }
         Text("Данные", style = MaterialTheme.typography.titleMedium)
         Text(

@@ -39,6 +39,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Duration
 import java.time.Instant
@@ -82,6 +83,7 @@ fun DayScreen(
     onDate: (LocalDate) -> Unit,
     onShift: (Long) -> Unit,
     onToday: () -> Unit,
+    onMarkDay: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,6 +93,7 @@ fun DayScreen(
 
     var editing by remember { mutableStateOf<Editing?>(null) }
     var showPicker by remember { mutableStateOf(false) }
+    var showMarkDay by remember { mutableStateOf(false) }
     var reminderFor by remember { mutableStateOf<DayItem?>(null) }
     reminderFor?.let { item ->
         ReminderDialog(
@@ -102,6 +105,20 @@ fun DayScreen(
     }
     editing?.let { e ->
         NoteDialog(e.title, e.initial, onSave = { e.onSave(it); editing = null }, onDismiss = { editing = null })
+    }
+    if (showMarkDay) {
+        AlertDialog(
+            onDismissRequest = { showMarkDay = false },
+            title = { Text("Отметить все пары дня?") },
+            text = {
+                Text(
+                    "Все начавшиеся пары без отметки получат «Был». Если у пары несколько подгрупп, " +
+                        "отметится только ваша, и только когда это понятно по прошлым отметкам.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { showMarkDay = false; onMarkDay() }) { Text("Отметить") } },
+            dismissButton = { TextButton(onClick = { showMarkDay = false }) { Text("Отмена") } },
+        )
     }
     if (showPicker) {
         DatePickerSheet(
@@ -135,7 +152,7 @@ fun DayScreen(
                 if (schedule == null) {
                     Text(state.error ?: "Загрузка…", Modifier.padding(top = 16.dp))
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             if (schedule.isOddWeek(state.date)) "Нечётная неделя" else "Чётная неделя",
                             modifier = Modifier
@@ -145,7 +162,17 @@ fun DayScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Text(freshness(schedule), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            freshness(schedule),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (state.date <= LocalDate.now()) {
+                            TextButton(onClick = { showMarkDay = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text("✓ Все были", fontSize = 13.sp)
+                            }
+                        }
                     }
                     if (state.date > schedule.semesterEnds) {
                         Text("Семестр закончился ${schedule.semesterEnds.format(shortFormat)}", style = MaterialTheme.typography.bodySmall)
@@ -213,6 +240,8 @@ private fun DayPage(
                 item(key = "group-$number") {
                     val first = group.first().item
                     Text(
+                        modifier = Modifier.animateItem(),
+                        text =
                         "$number пара · ${first.timeStart}–${first.timeEnd} · по подгруппам",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -226,6 +255,7 @@ private fun DayPage(
                     onEditNote = { onEditNote(entry.item) },
                     onAddReminder = { onAddReminder(entry.item) },
                     onDeleteReminder = onDeleteReminder,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }

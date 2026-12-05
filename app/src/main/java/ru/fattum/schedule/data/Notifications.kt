@@ -12,11 +12,15 @@ import ru.fattum.schedule.MainActivity
 
 object Notifications {
     private const val CHANNEL = "homework"
+    const val ATTENDANCE_CHANNEL = "attendance"
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Напоминания о дз", NotificationManager.IMPORTANCE_HIGH)
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(ATTENDANCE_CHANNEL, "Отметка посещаемости", NotificationManager.IMPORTANCE_DEFAULT)
         )
     }
 
