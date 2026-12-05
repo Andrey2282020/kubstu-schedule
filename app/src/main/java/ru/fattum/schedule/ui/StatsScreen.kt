@@ -2,7 +2,11 @@ package ru.fattum.schedule.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -34,6 +38,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.StoredLesson
 import ru.fattum.schedule.core.SubjectStats
 import ru.fattum.schedule.core.subjectLessons
@@ -152,6 +157,7 @@ private fun SubjectDetail(
                 }
             }
         }
+        if (lessons.isNotEmpty()) item { DotsCalendar(lessons.asReversed(), onOpenDay) }
         item { Text("Пары (нажмите, чтобы открыть день)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(lessons, key = { "${it.date}|${it.number}" }) { LessonHistoryRow(it, onClick = { onOpenDay(it.date) }) }
     }
@@ -176,6 +182,30 @@ private fun LessonHistoryRow(lesson: StoredLesson, onClick: () -> Unit) {
             if (lesson.note.isNotBlank()) {
                 Text("✎ ${lesson.note}", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
             }
+        }
+    }
+}
+
+/** Мини-календарь: по точке на пару, от старых к новым, цвет = отметка. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DotsCalendar(oldestFirst: List<StoredLesson>, onOpenDay: (LocalDate) -> Unit) {
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                oldestFirst.forEach { l ->
+                    Box(
+                        Modifier.size(22.dp).clip(CircleShape)
+                            .background(statusColor(l.status).copy(alpha = if (l.status == Attendance.NONE) 0.35f else 1f))
+                            .clickable { onOpenDay(l.date) },
+                    )
+                }
+            }
+            Text(
+                "Зелёный — был, красный — не был, жёлтый — уважительная, бледный — не отмечено",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
