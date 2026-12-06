@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Android Studio: личные настройки
+/.idea/
+*.apk
+*.aab
+*.keystore
+*.jks
