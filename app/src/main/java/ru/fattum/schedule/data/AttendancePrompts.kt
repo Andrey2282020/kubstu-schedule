@@ -99,9 +99,9 @@ private fun buildPrompt(context: Context, target: PromptTarget): android.app.Not
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val own = target.own
-    val title = "Пара закончилась: ${own?.subject ?: first.subject}"
+    val title = "Пара закончилась: ${own?.first()?.subject ?: first.subject}"
     val text = if (own != null) {
-        "${own.timeStart}–${own.timeEnd} · ${own.teacher}. Отметить посещение?"
+        "${own[0].timeStart}–${own[0].timeEnd} · ${own.joinToString(" / ") { it.teacher }}. Отметить посещение?"
     } else {
         "${first.timeStart}–${first.timeEnd} · подгруппы: ${target.candidates.joinToString(" / ") { it.teacher }}. Откройте приложение, чтобы отметить."
     }
@@ -114,8 +114,8 @@ private fun buildPrompt(context: Context, target: PromptTarget): android.app.Not
         .setAutoCancel(true)
         .setTimeoutAfter(3 * 60 * 60 * 1000L)
     if (own != null) {
-        builder.addAction(0, "Был", actionIntent(context, target, own, Attendance.PRESENT))
-        builder.addAction(0, "Не был", actionIntent(context, target, own, Attendance.ABSENT))
+        builder.addAction(0, "Был", actionIntent(context, target, own[0], Attendance.PRESENT))
+        builder.addAction(0, "Не был", actionIntent(context, target, own[0], Attendance.ABSENT))
     }
     return builder.build()
 }
@@ -124,7 +124,8 @@ private fun actionIntent(context: Context, target: PromptTarget, item: DayItem, 
     val intent = Intent(context, AttendanceActionReceiver::class.java)
         .putExtra("date", item.date.toString())
         .putExtra("number", item.number)
-        .putExtra("teacher", item.teacher)
+        .putExtra("subject", item.subject)
+        .putExtra("type", item.type)
         .putExtra("status", status.name)
     return PendingIntent.getBroadcast(
         context, "${target.key}|${status.name}".hashCode(), intent,
@@ -153,7 +154,8 @@ class AttendanceActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val date = intent.getStringExtra("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return
         val number = intent.getIntExtra("number", -1)
-        val teacher = intent.getStringExtra("teacher") ?: return
+        val subject = intent.getStringExtra("subject") ?: return
+        val type = intent.getStringExtra("type") ?: return
         val status = runCatching { Attendance.valueOf(intent.getStringExtra("status").orEmpty()) }.getOrNull() ?: return
         val pending = goAsync()
         val app = context.applicationContext
@@ -162,11 +164,10 @@ class AttendanceActionReceiver : BroadcastReceiver() {
                 val repository = AttendanceRepository(AppDatabase.get(app).dao())
                 val schedule = ScheduleRepository(app).cached()
                 val item = dayItems(schedule, repository.observeDay(date).first(), date, LocalDateTime.now())
-                    .firstOrNull { it.number == number && it.teacher == teacher }
-                if (item != null) {
-                    repository.setStatus(item, status)
-                    refreshWidgets(app)
-                }
+                    .filter { it.number == number && it.subject == subject && it.type == type }
+                // Пара у нескольких преподавателей отмечается целиком
+                item.forEach { repository.setStatus(it, status) }
+                if (item.isNotEmpty()) refreshWidgets(app)
                 NotificationManagerCompat.from(app).cancel(promptNotificationId(date, number))
             } finally {
                 pending.finish()

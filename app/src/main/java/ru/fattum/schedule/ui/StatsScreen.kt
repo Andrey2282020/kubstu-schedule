@@ -40,12 +40,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.StoredLesson
+import ru.fattum.schedule.core.AttendanceCounts
 import ru.fattum.schedule.core.SubjectStats
+import ru.fattum.schedule.core.VariantStats
 import ru.fattum.schedule.core.subjectLessons
 
 private val rowDate = DateTimeFormatter.ofPattern("d MMM, EEE", Locale("ru"))
 
-/** Список предметов; нажатие на предмет открывает его пары с датами, отметками и заметками. */
+/**
+ * Три уровня: список предметов, затем пары «преподаватель + тип» выбранного предмета,
+ * затем список пар с датами, отметками и заметками.
+ */
 @Composable
 fun StatsScreen(
     stats: List<SubjectStats>,
@@ -53,21 +58,26 @@ fun StatsScreen(
     onOpenDay: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = selected != null) { selected = null }
-    AnimatedContent(targetState = selected, label = "stats", modifier = modifier) { key ->
-        val current = stats.firstOrNull { it.key == key }
-        if (key == null || current == null) {
-            StatsList(stats, onOpen = { selected = it.key })
-        } else {
-            SubjectDetail(current, subjectLessons(lessons, current.subject, current.teacher, LocalDateTime.now()),
-                onBack = { selected = null }, onOpenDay = onOpenDay)
+    var subject by rememberSaveable { mutableStateOf<String?>(null) }
+    var variant by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = subject != null) { if (variant != null) variant = null else subject = null }
+    AnimatedContent(targetState = subject to variant, label = "stats", modifier = modifier) { (subjectKey, variantKey) ->
+        val current = stats.firstOrNull { it.subject == subjectKey }
+        val chosen = current?.variants?.firstOrNull { it.key == variantKey }
+        when {
+            current == null -> SubjectsList(stats, onOpen = { subject = it.subject })
+            chosen == null -> SubjectScreen(current, onBack = { subject = null }, onOpen = { variant = it.key })
+            else -> VariantDetail(
+                chosen,
+                subjectLessons(lessons, chosen.subject, chosen.teacher, chosen.type, LocalDateTime.now()),
+                onBack = { variant = null }, onOpenDay = onOpenDay,
+            )
         }
     }
 }
 
 @Composable
-private fun StatsList(stats: List<SubjectStats>, onOpen: (SubjectStats) -> Unit) {
+private fun SubjectsList(stats: List<SubjectStats>, onOpen: (SubjectStats) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -77,54 +87,77 @@ private fun StatsList(stats: List<SubjectStats>, onOpen: (SubjectStats) -> Unit)
         if (stats.isEmpty()) {
             item { Text("Пока нет начавшихся пар.") }
         } else {
-            items(stats, key = { it.key }) { StatsCard(it, onClick = { onOpen(it) }) }
+            items(stats, key = { it.key }) { st ->
+                AppCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onOpen(st) }) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(st.subject, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        CountsBlock(st.counts)
+                    }
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatsCard(stats: SubjectStats, onClick: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stats.subject, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SubjectScreen(stats: SubjectStats, onBack: () -> Unit, onOpen: (VariantStats) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            TextButton(onClick = onBack) { Text("‹ Все предметы") }
+            Text(stats.subject, style = MaterialTheme.typography.titleLarge)
+        }
+        item {
+            AppCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Всего по предмету", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CountsBlock(stats.counts)
+                }
             }
-            Text(stats.teacher, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TypeTags(stats.types)
-            val percent = stats.percent
-            if (percent == null) {
-                Text("Отметок пока нет", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Text("Был на ${stats.present} из ${stats.counted} ($percent%)", style = MaterialTheme.typography.bodyMedium)
-                LinearProgressIndicator(progress = { stats.present.toFloat() / stats.counted }, modifier = Modifier.fillMaxWidth())
+        }
+        item { Text("По преподавателям и типам занятий", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(stats.variants, key = { it.key }) { v ->
+            AppCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onOpen(v) }) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Tag(lessonTypeLabel(v.type), lessonTypeColor(v.type))
+                        Text(v.teacher, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleSmall)
+                        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    CountsBlock(v.counts)
+                }
             }
-            Text(
-                "Не был: ${stats.absent} · Уважительная: ${stats.excused}",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            val extra = buildList {
-                if (stats.unmarked > 0) add("Не отмечено: ${stats.unmarked}")
-                if (stats.cancelled > 0) add("Пары не было: ${stats.cancelled}")
-            }
-            if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Шкала и числа посещаемости: одинаково на всех уровнях. */
 @Composable
-private fun TypeTags(types: List<String>) {
-    if (types.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 2.dp)) {
-        types.forEach { Tag(lessonTypeLabel(it), lessonTypeColor(it)) }
+private fun CountsBlock(counts: AttendanceCounts) {
+    val percent = counts.percent
+    if (percent == null) {
+        Text("Отметок пока нет", style = MaterialTheme.typography.bodyMedium)
+    } else {
+        Text("Был на ${counts.present} из ${counts.counted} ($percent%)", style = MaterialTheme.typography.bodyMedium)
+        LinearProgressIndicator(progress = { counts.present.toFloat() / counts.counted }, modifier = Modifier.fillMaxWidth())
     }
+    Text("Не был: ${counts.absent} · Уважительная: ${counts.excused}", style = MaterialTheme.typography.bodySmall)
+    val extra = buildList {
+        if (counts.unmarked > 0) add("Не отмечено: ${counts.unmarked}")
+        if (counts.cancelled > 0) add("Пары не было: ${counts.cancelled}")
+    }
+    if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
-private fun SubjectDetail(
-    stats: SubjectStats,
+private fun VariantDetail(
+    variant: VariantStats,
     lessons: List<StoredLesson>,
     onBack: () -> Unit,
     onOpenDay: (LocalDate) -> Unit,
@@ -135,26 +168,15 @@ private fun SubjectDetail(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            TextButton(onClick = onBack) { Text("‹ Все предметы") }
-            Text(stats.subject, style = MaterialTheme.typography.titleLarge)
-            Text(stats.teacher, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TypeTags(stats.types)
+            TextButton(onClick = onBack) { Text("‹ ${variant.subject}") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Tag(lessonTypeLabel(variant.type), lessonTypeColor(variant.type))
+                Text(variant.teacher, modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+            }
         }
         item {
             AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val percent = stats.percent
-                    if (percent == null) {
-                        Text("Отметок пока нет", style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text("Был на ${stats.present} из ${stats.counted} ($percent%)", style = MaterialTheme.typography.titleMedium)
-                        LinearProgressIndicator(progress = { stats.present.toFloat() / stats.counted }, modifier = Modifier.fillMaxWidth())
-                    }
-                    Text(
-                        "Не был: ${stats.absent} · Уважительная: ${stats.excused} · Не отмечено: ${stats.unmarked} · Пары не было: ${stats.cancelled}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { CountsBlock(variant.counts) }
             }
         }
         if (lessons.isNotEmpty()) item { DotsCalendar(lessons.asReversed(), onOpenDay) }

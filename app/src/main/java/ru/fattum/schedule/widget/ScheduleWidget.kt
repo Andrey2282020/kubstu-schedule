@@ -44,6 +44,8 @@ import ru.fattum.schedule.MainActivity
 import ru.fattum.schedule.R
 import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.groupSimilar
+import ru.fattum.schedule.core.shortName
+import ru.fattum.schedule.ui.lessonTypeShort
 import ru.fattum.schedule.core.dayItems
 import ru.fattum.schedule.core.fetchedAtInstant
 import ru.fattum.schedule.core.fitCount
@@ -56,6 +58,13 @@ import ru.fattum.schedule.data.syncSchedule
 // Свои цвета: на оболочках вроде HyperOS цвета системной темы для виджетов недоступны
 private val textPrimary = ColorProvider(day = Color(0xFF191C1A), night = Color(0xFFE1E3DF))
 private val textSecondary = ColorProvider(day = Color(0xFF5E636B), night = Color(0xFFA9ADB5))
+private fun typeColor(type: String): ColorProvider = when {
+    type.startsWith("лек", ignoreCase = true) -> ColorProvider(day = Color(0xFF3A67B5), night = Color(0xFF8CB0F0))
+    type.startsWith("практ", ignoreCase = true) -> ColorProvider(day = Color(0xFF1F7F55), night = Color(0xFF6FD3A2))
+    type.startsWith("лаб", ignoreCase = true) -> ColorProvider(day = Color(0xFFB8650F), night = Color(0xFFF2B067))
+    else -> ColorProvider(day = Color(0xFF5E636B), night = Color(0xFFA9ADB5))
+}
+
 private val accent = ColorProvider(day = Color(0xFF1B7A4B), night = Color(0xFF7BD6A3))
 
 // Высоты строк в dp, по ним считается, сколько строк помещается в виджет
@@ -198,8 +207,22 @@ private fun LessonRow(items: List<DayItem>) {
         )
         Column(GlanceModifier.defaultWeight()) {
             Text(item.subject, style = TextStyle(color = textPrimary, fontSize = 13.sp), maxLines = 1)
+            // Тип пары цветным ярлыком слева, преподаватель сокращён до «Фамилия И.О.»
             items.forEach {
-                Text("${it.room} · ${it.teacher}", style = TextStyle(color = textSecondary, fontSize = 11.sp), maxLines = 1)
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        lessonTypeShort(it.type),
+                        modifier = GlanceModifier.width(34.dp),
+                        style = TextStyle(color = typeColor(it.type), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                    Text(
+                        "${it.room} · ${shortName(it.teacher)}",
+                        modifier = GlanceModifier.defaultWeight(),
+                        style = TextStyle(color = textSecondary, fontSize = 11.sp),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

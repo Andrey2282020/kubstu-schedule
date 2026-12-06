@@ -10,7 +10,7 @@ import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.StoredLesson
 import ru.fattum.schedule.core.dayMarkTargets
-import ru.fattum.schedule.core.ownLesson
+import ru.fattum.schedule.core.ownGroup
 import ru.fattum.schedule.core.promptTargets
 
 class DayMarksTest {
@@ -23,30 +23,32 @@ class DayMarksTest {
     private fun history(subject: String, teacher: String, status: Attendance, times: Int) =
         List(times) { StoredLesson(date.minusDays(it + 1L), 1, "08:00", "09:30", subject, "практика", teacher, "1", status, "") }
 
-    @Test fun singleLessonIsOwn() {
-        assertEquals("А", ownLesson(listOf(item(1, "А")), emptyList())?.teacher)
-    }
-
-    @Test fun subgroupChosenByHistory() {
+    @Test fun sameSubjectAndTypeIsOneLesson() {
         val slot = listOf(item(1, "А"), item(1, "Б"))
-        assertEquals("Б", ownLesson(slot, history("Англ", "Б", Attendance.PRESENT, 3) + history("Англ", "А", Attendance.PRESENT, 1))?.teacher)
+        assertEquals(listOf("А", "Б"), ownGroup(slot, emptyList())?.map { it.teacher })
     }
 
-    @Test fun subgroupUnclearWithoutHistoryOrOnTie() {
-        val slot = listOf(item(1, "А"), item(1, "Б"))
-        assertNull(ownLesson(slot, emptyList()))
-        assertNull(ownLesson(slot, history("Англ", "А", Attendance.PRESENT, 2) + history("Англ", "Б", Attendance.ABSENT, 2)))
+    @Test fun differentSubjectsChosenByHistory() {
+        val slot = listOf(item(1, "А", subject = "Англ"), item(1, "Б", subject = "Нем"))
+        val h = history("Нем", "Б", Attendance.PRESENT, 3) + history("Англ", "А", Attendance.PRESENT, 1)
+        assertEquals("Б", ownGroup(slot, h)?.single()?.teacher)
     }
 
-    @Test fun markDaySkipsMarkedUnstartedAndAmbiguous() {
+    @Test fun differentSubjectsUnclearWithoutHistoryOrOnTie() {
+        val slot = listOf(item(1, "А", subject = "Англ"), item(1, "Б", subject = "Нем"))
+        assertNull(ownGroup(slot, emptyList()))
+        assertNull(ownGroup(slot, history("Англ", "А", Attendance.PRESENT, 2) + history("Нем", "Б", Attendance.ABSENT, 2)))
+    }
+
+    @Test fun markDayMarksBothTeachersOfOnePairAndSkipsAmbiguous() {
         val items = listOf(
-            item(1, "А"), item(1, "Б"),                     // подгруппы, истории нет: пропуск
-            item(2, "В", subject = "Физика"),               // отмечаем
+            item(1, "А"), item(1, "Б"),                     // один предмет и тип: отмечаем обоих
+            item(2, "В", subject = "Физика"), item(2, "Д", subject = "Химия"), // разные предметы, истории нет: пропуск
             item(3, "Г", status = Attendance.ABSENT),       // уже отмечено
-            item(4, "Д", started = false),                  // не началась
+            item(4, "Е", started = false),                  // не началась
         )
         val plan = dayMarkTargets(items, emptyList())
-        assertEquals(listOf("В"), plan.targets.map { it.teacher })
+        assertEquals(listOf("А", "Б"), plan.targets.map { it.teacher })
         assertEquals(1, plan.skipped)
     }
 

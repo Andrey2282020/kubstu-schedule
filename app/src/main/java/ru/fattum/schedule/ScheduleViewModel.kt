@@ -79,9 +79,8 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         _state.map { it.schedule }.distinctUntilChanged(),
         attendance.observeDay(date),
         reminders.observeDay(date),
-        attendance.observeAll(),
         tick,
-    ) { schedule, stored, saved, history, _ ->
+    ) { schedule, stored, saved, _ ->
         mergeEntries(dayItems(schedule, stored, date, LocalDateTime.now()).map { item ->
             DayEntry(
                 item,
@@ -89,7 +88,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                     .sortedBy { it.triggerAt }
                     .map { Reminder(it.id, it.text, it.minutesBefore, it.triggerAt) },
             )
-        }, history)
+        })
     }
 
     /** Все сохранённые пары: для списка по предмету на экране статистики. */

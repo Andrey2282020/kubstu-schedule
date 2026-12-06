@@ -52,7 +52,7 @@ import kotlinx.coroutines.flow.Flow
 import ru.fattum.schedule.UiState
 import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.DayEntry
-import ru.fattum.schedule.core.chooseTeacher
+import ru.fattum.schedule.core.all
 import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.REMINDER_OFFSETS
 import ru.fattum.schedule.core.Schedule
@@ -205,8 +205,10 @@ fun DayScreen(
                     DayPage(
                         entries = items,
                         onStatus = onStatus,
-                        onEditNote = { item ->
-                            editing = Editing("Заметка к паре", item.note) { onNote(item, it) }
+                        onEditNote = { entry ->
+                            editing = Editing("Заметка к паре", entry.item.note) { text ->
+                                entry.all().forEach { onNote(it.item, text) }
+                            }
                         },
                         onAddReminder = { item -> onNeedNotifications(); reminderFor = item },
                         onDeleteReminder = onDeleteReminder,
@@ -221,7 +223,7 @@ fun DayScreen(
 private fun DayPage(
     entries: List<DayEntry>,
     onStatus: (DayItem, Attendance) -> Unit,
-    onEditNote: (DayItem) -> Unit,
+    onEditNote: (DayEntry) -> Unit,
     onAddReminder: (DayItem) -> Unit,
     onDeleteReminder: (Long) -> Unit,
 ) {
@@ -229,12 +231,7 @@ private fun DayPage(
         Text("Пар нет", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
         return
     }
-    // Выбор подгруппы вручную: номер пары и дата -> преподаватель
-    var chosen by remember { mutableStateOf(mapOf<String, String>()) }
-    val shown = entries.map { e ->
-        chosen["${e.item.date}-${e.item.number}-${e.item.subject}"]?.let { chooseTeacher(e, it) } ?: e
-    }
-    val groups = shown.groupBy { it.item.number }.toSortedMap()
+    val groups = entries.groupBy { it.item.number }.toSortedMap()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -257,13 +254,11 @@ private fun DayPage(
             items(group, key = { it.item.key }) { entry ->
                 LessonCard(
                     entry,
-                    onStatus = { onStatus(entry.item, it) },
-                    onEditNote = { onEditNote(entry.item) },
+                    // Пара у нескольких преподавателей отмечается и подписывается целиком
+                    onStatus = { st -> entry.all().forEach { onStatus(it.item, st) } },
+                    onEditNote = { onEditNote(entry) },
                     onAddReminder = { onAddReminder(entry.item) },
                     onDeleteReminder = onDeleteReminder,
-                    onChooseTeacher = { t ->
-                        chosen = chosen + ("${entry.item.date}-${entry.item.number}-${entry.item.subject}" to t)
-                    },
                     modifier = Modifier.animateItem(),
                 )
             }
