@@ -14,7 +14,8 @@ val REMINDER_OFFSETS = listOf(15, 30, 60, 180, 720, 1440)
 data class Reminder(val id: Long, val text: String, val minutesBefore: Int, val triggerAt: Long)
 
 /** Пара вместе с её напоминаниями. */
-data class DayEntry(val item: DayItem, val reminders: List<Reminder>)
+/** [others] — такая же пара у другого преподавателя (подгруппа), показывается в той же карточке. */
+data class DayEntry(val item: DayItem, val reminders: List<Reminder>, val others: List<DayEntry> = emptyList())
 
 fun offsetLabel(minutes: Int): String = when {
     minutes % 1440 == 0 -> "${minutes / 1440} дн"

@@ -50,6 +50,7 @@ fun LessonCard(
     onEditNote: () -> Unit,
     onAddReminder: () -> Unit,
     onDeleteReminder: (Long) -> Unit,
+    onChooseTeacher: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val item = entry.item
@@ -80,11 +81,20 @@ fun LessonCard(
                             Text("● Идёт сейчас", style = MaterialTheme.typography.labelSmall, color = primary, fontWeight = FontWeight.Bold)
                         }
                         Text(item.subject, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            listOf(item.teacher, item.room).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        // Несколько преподавателей (подгруппы): по строке на каждого. Пока нет отметок,
+                        // нажатием на строку выбирается, к какому из них относится отметка.
+                        val canChoose = entry.others.isNotEmpty() && item.status == Attendance.NONE
+                        (listOf(entry) + entry.others).forEachIndexed { index, e ->
+                            val line = listOf(e.item.teacher, e.item.room).filter { it.isNotBlank() }.joinToString(" · ")
+                            val chosen = index == 0
+                            Text(
+                                if (entry.others.isEmpty()) line else (if (chosen) "● " else "○ ") + line,
+                                modifier = if (canChoose && !chosen) Modifier.clickable { onChooseTeacher(e.item.teacher) } else Modifier,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (chosen && entry.others.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 if (item.note.isNotBlank()) {

@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import ru.fattum.schedule.MainActivity
 import ru.fattum.schedule.R
 import ru.fattum.schedule.core.DayItem
+import ru.fattum.schedule.core.groupSimilar
 import ru.fattum.schedule.core.dayItems
 import ru.fattum.schedule.core.fetchedAtInstant
 import ru.fattum.schedule.core.fitCount
@@ -60,6 +61,7 @@ private val accent = ColorProvider(day = Color(0xFF1B7A4B), night = Color(0xFF7B
 // Высоты строк в dp, по ним считается, сколько строк помещается в виджет
 private const val HEADER_HEIGHT = 24
 private const val LESSON_HEIGHT = 36
+private const val LINE_HEIGHT = 14
 private const val EMPTY_HEIGHT = 22
 private const val MORE_HEIGHT = 20
 private const val TOP_BAR_HEIGHT = 32
@@ -67,7 +69,9 @@ private const val PADDING = 20
 
 private sealed class Entry(val height: Int) {
     class Header(val title: String) : Entry(HEADER_HEIGHT)
-    class Lesson(val item: DayItem) : Entry(LESSON_HEIGHT)
+    class Lesson(val items: List<DayItem>) : Entry(LESSON_HEIGHT + LINE_HEIGHT * (items.size - 1)) {
+        val item: DayItem get() = items.first()
+    }
     object Empty : Entry(EMPTY_HEIGHT)
 }
 
@@ -96,7 +100,7 @@ private suspend fun loadWidgetData(context: Context): WidgetData? {
         listOf(first, first.plusDays(1)).forEach { date ->
             add(Entry.Header(dayTitle(date, now.toLocalDate())))
             val items = dayItems(schedule, attendance.observeDay(date).first(), date, now)
-            if (items.isEmpty()) add(Entry.Empty) else items.forEach { add(Entry.Lesson(it)) }
+            if (items.isEmpty()) add(Entry.Empty) else groupSimilar(items).forEach { add(Entry.Lesson(it)) }
         }
     }
     val updated = schedule.fetchedAtInstant.atZone(ZoneId.systemDefault()).format(updatedFormat)
@@ -173,7 +177,7 @@ private fun WidgetContent(data: WidgetData?) {
                     maxLines = 1,
                 )
                 is Entry.Empty -> Text("Пар нет", style = TextStyle(color = textSecondary, fontSize = 13.sp))
-                is Entry.Lesson -> LessonRow(entry.item)
+                is Entry.Lesson -> LessonRow(entry.items)
             }
         }
         if (hidden > 0) {
@@ -183,7 +187,8 @@ private fun WidgetContent(data: WidgetData?) {
 }
 
 @Composable
-private fun LessonRow(item: DayItem) {
+private fun LessonRow(items: List<DayItem>) {
+    val item = items.first()
     Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             item.timeStart,
@@ -193,7 +198,9 @@ private fun LessonRow(item: DayItem) {
         )
         Column(GlanceModifier.defaultWeight()) {
             Text(item.subject, style = TextStyle(color = textPrimary, fontSize = 13.sp), maxLines = 1)
-            Text("${item.room} · ${item.teacher}", style = TextStyle(color = textSecondary, fontSize = 11.sp), maxLines = 1)
+            items.forEach {
+                Text("${it.room} · ${it.teacher}", style = TextStyle(color = textSecondary, fontSize = 11.sp), maxLines = 1)
+            }
         }
     }
 }

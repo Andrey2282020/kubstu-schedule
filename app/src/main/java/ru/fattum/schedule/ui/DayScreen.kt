@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.Flow
 import ru.fattum.schedule.UiState
 import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.DayEntry
+import ru.fattum.schedule.core.chooseTeacher
 import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.REMINDER_OFFSETS
 import ru.fattum.schedule.core.Schedule
@@ -228,7 +229,12 @@ private fun DayPage(
         Text("Пар нет", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
         return
     }
-    val groups = entries.groupBy { it.item.number }.toSortedMap()
+    // Выбор подгруппы вручную: номер пары и дата -> преподаватель
+    var chosen by remember { mutableStateOf(mapOf<String, String>()) }
+    val shown = entries.map { e ->
+        chosen["${e.item.date}-${e.item.number}-${e.item.subject}"]?.let { chooseTeacher(e, it) } ?: e
+    }
+    val groups = shown.groupBy { it.item.number }.toSortedMap()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -255,6 +261,9 @@ private fun DayPage(
                     onEditNote = { onEditNote(entry.item) },
                     onAddReminder = { onAddReminder(entry.item) },
                     onDeleteReminder = onDeleteReminder,
+                    onChooseTeacher = { t ->
+                        chosen = chosen + ("${entry.item.date}-${entry.item.number}-${entry.item.subject}" to t)
+                    },
                     modifier = Modifier.animateItem(),
                 )
             }

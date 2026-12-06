@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.fattum.schedule.core.Attendance
 import ru.fattum.schedule.core.DayEntry
+import ru.fattum.schedule.core.mergeEntries
 import ru.fattum.schedule.core.DayItem
 import ru.fattum.schedule.core.ExamList
 import ru.fattum.schedule.core.Reminder
@@ -78,16 +79,17 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         _state.map { it.schedule }.distinctUntilChanged(),
         attendance.observeDay(date),
         reminders.observeDay(date),
+        attendance.observeAll(),
         tick,
-    ) { schedule, stored, saved, _ ->
-        dayItems(schedule, stored, date, LocalDateTime.now()).map { item ->
+    ) { schedule, stored, saved, history, _ ->
+        mergeEntries(dayItems(schedule, stored, date, LocalDateTime.now()).map { item ->
             DayEntry(
                 item,
                 saved.filter { it.number == item.number && it.teacher == item.teacher }
                     .sortedBy { it.triggerAt }
                     .map { Reminder(it.id, it.text, it.minutesBefore, it.triggerAt) },
             )
-        }
+        }, history)
     }
 
     /** Все сохранённые пары: для списка по предмету на экране статистики. */
