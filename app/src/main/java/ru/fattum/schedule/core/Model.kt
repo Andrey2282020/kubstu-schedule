@@ -31,6 +31,9 @@ data class Lesson(
     val type: String,
     val teacher: String,
     val room: String,
+    /** Пара идёт только с недели [weekFrom] по [weekTo] семестра (неделя 1 начинается с начала семестра). */
+    @SerialName("week_from") val weekFrom: Int = 1,
+    @SerialName("week_to") val weekTo: Int = 99,
 )
 
 /** Формат exams.json с сервера. Пустой список значит, что экзамены ещё не назначены. */

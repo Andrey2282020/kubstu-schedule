@@ -2,41 +2,41 @@ package ru.fattum.schedule.data
 
 import android.content.Context
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import ru.fattum.schedule.core.ApiResponse
 import ru.fattum.schedule.core.Schedule
+import ru.fattum.schedule.core.apiToSchedule
+import ru.fattum.schedule.core.semesterCandidates
 
-const val SCHEDULE_URL = "https://fattum.ru/schedule/?json"
-
-class ScheduleRepository(context: Context) {
+class ScheduleRepository(private val context: Context) {
     private val file = File(context.filesDir, "schedule.json")
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** Последнее успешно загруженное расписание или null, если кэша нет или он повреждён. */
     suspend fun cached(): Schedule? = withContext(Dispatchers.IO) {
         runCatching { json.decodeFromString<Schedule>(file.readText()) }.getOrNull()
     }
 
-    /** Скачивает расписание. Кэш заменяется только после успешного разбора. */
-    suspend fun refresh(): Result<Schedule> = withContext(Dispatchers.IO) {
-        runCatching {
-            val connection = URL(SCHEDULE_URL).openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 30_000
-                check(connection.responseCode == 200) { "Сервер ответил ${connection.responseCode}" }
-                val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val schedule = json.decodeFromString<Schedule>(text)
-                val temporary = File(file.path + ".tmp")
-                temporary.writeText(text)
-                check(temporary.renameTo(file)) { "Не удалось сохранить кэш" }
-                schedule
-            } finally {
-                connection.disconnect()
-            }
+    /** Скачивает расписание из API вуза. Кэш заменяется только после успешного разбора. */
+    suspend fun refresh(): Result<Schedule> = runCatching {
+        val group = currentGroup(context)
+        var found: Pair<Schedule, ru.fattum.schedule.core.SemesterId>? = null
+        for (semester in semesterCandidates(LocalDate.now())) {
+            val response = json.decodeFromString<ApiResponse>(fetchText(timetableUrl("ofo", group, semester)))
+            check(response.isok) { response.errorMessage ?: "API вуза вернуло ошибку" }
+            val schedule = apiToSchedule(group, semester, response.data, nowIso())
+            if (schedule != null) { found = schedule to semester; break }
         }
+        val (schedule, semester) = checkNotNull(found) { "Для группы $group расписание не найдено" }
+        withContext(Dispatchers.IO) {
+            val temporary = File(file.path + ".tmp")
+            temporary.writeText(json.encodeToString(Schedule.serializer(), schedule))
+            check(temporary.renameTo(file)) { "Не удалось сохранить кэш" }
+        }
+        saveSemester(context, semester)
+        schedule
     }
 }

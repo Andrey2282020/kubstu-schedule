@@ -56,21 +56,23 @@ fun StatsScreen(
     stats: List<SubjectStats>,
     lessons: List<StoredLesson>,
     onOpenDay: (LocalDate) -> Unit,
+    /** Выбранные предмет и пара «преподаватель + тип» хранятся снаружи, чтобы пережить переход в день и обратно. */
+    subject: String?,
+    variant: String?,
+    onSelect: (subject: String?, variant: String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var subject by rememberSaveable { mutableStateOf<String?>(null) }
-    var variant by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = subject != null) { if (variant != null) variant = null else subject = null }
+    BackHandler(enabled = subject != null) { if (variant != null) onSelect(subject, null) else onSelect(null, null) }
     AnimatedContent(targetState = subject to variant, label = "stats", modifier = modifier) { (subjectKey, variantKey) ->
         val current = stats.firstOrNull { it.subject == subjectKey }
         val chosen = current?.variants?.firstOrNull { it.key == variantKey }
         when {
-            current == null -> SubjectsList(stats, onOpen = { subject = it.subject })
-            chosen == null -> SubjectScreen(current, onBack = { subject = null }, onOpen = { variant = it.key })
+            current == null -> SubjectsList(stats, onOpen = { onSelect(it.subject, null) })
+            chosen == null -> SubjectScreen(current, onBack = { onSelect(null, null) }, onOpen = { onSelect(current.subject, it.key) })
             else -> VariantDetail(
                 chosen,
                 subjectLessons(lessons, chosen.subject, chosen.teacher, chosen.type, LocalDateTime.now()),
-                onBack = { variant = null }, onOpenDay = onOpenDay,
+                onBack = { onSelect(subject, null) }, onOpenDay = onOpenDay,
             )
         }
     }

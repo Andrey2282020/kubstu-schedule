@@ -22,11 +22,16 @@ fun Schedule.isOddWeek(date: LocalDate): Boolean {
     return anchor.weekIsOdd == (weeks % 2L == 0L)
 }
 
+/** Номер недели семестра: с начала семестра, первая неделя это 1. */
+fun Schedule.weekNumber(date: LocalDate): Int =
+    Math.floorDiv(ChronoUnit.DAYS.between(mondayOf(semesterStarts), mondayOf(date)), 7L).toInt() + 1
+
 /** Пары на дату по шаблону. Вне семестра пар нет. */
 fun Schedule.lessonsOn(date: LocalDate): List<Lesson> {
     if (date < semesterStarts || date > semesterEnds) return emptyList()
     val week = if (isOddWeek(date)) "odd" else "even"
-    return weeks[week]?.get(DAY_KEYS[date.dayOfWeek.value - 1]).orEmpty()
+    val number = weekNumber(date)
+    return weeks[week]?.get(DAY_KEYS[date.dayOfWeek.value - 1]).orEmpty().filter { number in it.weekFrom..it.weekTo }
 }
 
 /**

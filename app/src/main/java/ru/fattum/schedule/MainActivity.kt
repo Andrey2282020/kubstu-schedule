@@ -12,6 +12,7 @@ import ru.fattum.schedule.core.lessonsOn
 import ru.fattum.schedule.core.parseTime
 import ru.fattum.schedule.data.setAlarms
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -77,37 +79,42 @@ class MainActivity : ComponentActivity() {
                 val stats by viewModel.stats.collectAsStateWithLifecycle()
                 val lessons by viewModel.lessons.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                // Вкладка «Статистика»: что выбрано, и пришли ли мы в «Пары» из неё
+                var statsSubject by rememberSaveable { mutableStateOf<String?>(null) }
+                var statsVariant by rememberSaveable { mutableStateOf<String?>(null) }
+                var cameFromStats by rememberSaveable { mutableStateOf(false) }
+                BackHandler(enabled = tab == 0 && cameFromStats) { tab = 1; cameFromStats = false }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = {
                         NavigationBar {
                             NavigationBarItem(
                                 selected = tab == 0,
-                                onClick = { tab = 0 },
+                                onClick = { tab = 0; cameFromStats = false },
                                 icon = { Icon(painterResource(R.drawable.ic_nav_schedule), contentDescription = null) },
                                 label = { Text("Пары") },
                             )
                             NavigationBarItem(
                                 selected = tab == 1,
-                                onClick = { tab = 1 },
+                                onClick = { tab = 1; cameFromStats = false },
                                 icon = { Icon(painterResource(R.drawable.ic_nav_stats), contentDescription = null) },
                                 label = { Text("Статистика") },
                             )
                             NavigationBarItem(
                                 selected = tab == 2,
-                                onClick = { tab = 2 },
+                                onClick = { tab = 2; cameFromStats = false },
                                 icon = { Icon(painterResource(R.drawable.ic_nav_exams), contentDescription = null) },
                                 label = { Text("Экзамены") },
                             )
                             NavigationBarItem(
                                 selected = tab == 3,
-                                onClick = { tab = 3 },
+                                onClick = { tab = 3; cameFromStats = false },
                                 icon = { Icon(painterResource(R.drawable.ic_nav_alarm), contentDescription = null) },
                                 label = { Text("Будильник") },
                             )
                             NavigationBarItem(
                                 selected = tab == 4,
-                                onClick = { tab = 4 },
+                                onClick = { tab = 4; cameFromStats = false },
                                 icon = { Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null) },
                                 label = { Text("Настройки") },
                             )
@@ -135,7 +142,10 @@ class MainActivity : ComponentActivity() {
                         StatsScreen(
                             stats = stats,
                             lessons = lessons,
-                            onOpenDay = { viewModel.setDate(it); tab = 0 },
+                            onOpenDay = { viewModel.setDate(it); cameFromStats = true; tab = 0 },
+                            subject = statsSubject,
+                            variant = statsVariant,
+                            onSelect = { subj, variant -> statsSubject = subj; statsVariant = variant },
                             modifier = Modifier.padding(padding),
                         )
                     } else if (currentTab == 2) {
