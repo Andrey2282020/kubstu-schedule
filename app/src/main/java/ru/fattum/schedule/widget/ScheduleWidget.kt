@@ -58,7 +58,7 @@ import ru.fattum.schedule.data.syncSchedule
 // Свои цвета: на оболочках вроде HyperOS цвета системной темы для виджетов недоступны
 private val textPrimary = ColorProvider(day = Color(0xFF191C1A), night = Color(0xFFE1E3DF))
 private val textSecondary = ColorProvider(day = Color(0xFF5E636B), night = Color(0xFFA9ADB5))
-private fun typeColor(type: String): ColorProvider = when {
+private fun typeColor(type: String) = when {
     type.startsWith("лек", ignoreCase = true) -> ColorProvider(day = Color(0xFF3A67B5), night = Color(0xFF8CB0F0))
     type.startsWith("практ", ignoreCase = true) -> ColorProvider(day = Color(0xFF1F7F55), night = Color(0xFF6FD3A2))
     type.startsWith("лаб", ignoreCase = true) -> ColorProvider(day = Color(0xFFB8650F), night = Color(0xFFF2B067))
