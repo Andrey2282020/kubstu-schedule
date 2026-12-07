@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import ru.fattum.schedule.data.BackupRepository
 import ru.fattum.schedule.data.savedGroup
 import ru.fattum.schedule.data.ExamRepository
+import ru.fattum.schedule.data.friendlyError
 import ru.fattum.schedule.data.groupExists
 import ru.fattum.schedule.data.saveGroup
 import ru.fattum.schedule.data.ReminderRepository
@@ -135,7 +136,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                     scheduleNextAttendancePrompt(getApplication())
                 }
                 .onFailure { e ->
-                    _state.update { it.copy(refreshing = false, error = e.message ?: "Не удалось обновить") }
+                    _state.update { it.copy(refreshing = false, error = friendlyError(e)) }
                 }
         }
     }
@@ -155,7 +156,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                     if (exists) { saveGroup(getApplication(), group); onResult(null) }
                     else onResult("Для группы «$group» расписание не найдено. Проверьте название, например 25-КБ-ИБ4.")
                 },
-                onFailure = { onResult("Не удалось проверить группу: ${it.message ?: it}") },
+                onFailure = { onResult("Не удалось проверить группу: ${friendlyError(it)}") },
             )
         }
     }

@@ -12,5 +12,7 @@ suspend fun syncSchedule(context: Context): Result<Schedule> {
     val repository = ScheduleRepository(context)
     val old = repository.cached()
     val attendance = AttendanceRepository(AppDatabase.get(context).dao())
-    return repository.refresh().onSuccess { old?.let { attendance.freeze(it, LocalDateTime.now()) } }
+    // Сначала фиксируем прошедшее по старому шаблону, потом заменяем его: сбой посередине ничего не портит
+    old?.let { attendance.freeze(it, LocalDateTime.now()) }
+    return repository.refresh()
 }

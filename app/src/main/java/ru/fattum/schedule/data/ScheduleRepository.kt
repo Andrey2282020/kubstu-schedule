@@ -10,6 +10,7 @@ import ru.fattum.schedule.core.ApiResponse
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.apiToSchedule
 import ru.fattum.schedule.core.semesterCandidates
+import ru.fattum.schedule.core.semesterStarts
 
 class ScheduleRepository(private val context: Context) {
     private val file = groupFile(context, "schedule", ".json")
@@ -31,6 +32,11 @@ class ScheduleRepository(private val context: Context) {
             if (schedule != null) { found = schedule to semester; break }
         }
         val (schedule, semester) = checkNotNull(found) { "Для группы $group расписание не найдено" }
+        // Если вуз вернул пустой ответ для нового семестра и данные только за прошлый, оставляем то, что уже сохранено
+        val saved = cached()
+        check(saved == null || schedule.semesterStarts >= saved.semesterStarts) {
+            "Вуз вернул расписание прошлого семестра, оставлено сохранённое"
+        }
         withContext(Dispatchers.IO) {
             val temporary = File(file.path + ".tmp")
             temporary.writeText(json.encodeToString(Schedule.serializer(), schedule))
