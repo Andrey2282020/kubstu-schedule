@@ -24,7 +24,7 @@ class ExamRepository(private val context: Context) {
      * расписание может появиться раньше). Кэш заменяется только после успешного разбора.
      */
     suspend fun refresh(): Result<ExamList> = runCatching {
-        val group = checkNotNull(savedGroup(context)) { "Группа не выбрана" }ч
+        val group = checkNotNull(savedGroup(context)) { "Группа не выбрана" }
         val semesters = semesterCandidates(LocalDate.now())
         var firstError: Exception? = null
         val lists = semesters.mapNotNull { semester ->
