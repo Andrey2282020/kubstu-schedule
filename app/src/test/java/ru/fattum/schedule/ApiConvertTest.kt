@@ -76,4 +76,11 @@ class ApiConvertTest {
         assertEquals(2026, exams.year); assertEquals(1, exams.semester)
         assertTrue(apiToExams("Г", autumn, emptyList(), "x").exams.isEmpty())
     }
+
+    @Test fun academicYearStartHandlesWeekends() {
+        assertEquals(LocalDate.of(2025, 9, 1), academicYearStart(2025)) // понедельник
+        assertEquals(LocalDate.of(2026, 8, 31), academicYearStart(2026)) // вторник
+        assertEquals(LocalDate.of(2024, 9, 2), academicYearStart(2024)) // воскресенье
+        assertEquals(LocalDate.of(2029, 9, 3), academicYearStart(2029)) // суббота
+    }
 }

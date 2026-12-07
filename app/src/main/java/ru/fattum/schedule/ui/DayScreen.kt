@@ -176,7 +176,11 @@ fun DayScreen(
                         }
                     }
                     if (state.date > schedule.semesterEnds) {
-                        Text("Семестр закончился ${schedule.semesterEnds.format(shortFormat)}", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Семестр закончился ${schedule.semesterEnds.format(shortFormat)}" +
+                                if (LocalDate.now() > schedule.semesterEnds) ". Расписание нового семестра появится, когда его опубликует вуз." else "",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     } else if (state.date < schedule.semesterStarts) {
                         Text("Семестр начинается ${schedule.semesterStarts.format(shortFormat)}", style = MaterialTheme.typography.bodySmall)
                     }

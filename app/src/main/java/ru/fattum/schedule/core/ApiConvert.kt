@@ -35,6 +35,16 @@ fun lessonTypeName(kind: String): String {
     }
 }
 
+/**
+ * Понедельник первой учебной недели года: неделя, в которую попадает 1 сентября.
+ * Если 1 сентября суббота или воскресенье, занятия начинаются со следующего понедельника.
+ */
+fun academicYearStart(year: Int): LocalDate {
+    val first = LocalDate.of(year, 9, 1)
+    return if (first.dayOfWeek.value >= DayOfWeek.SATURDAY.value) first.plusDays(8L - first.dayOfWeek.value)
+    else first.with(DayOfWeek.MONDAY)
+}
+
 private val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 /**
@@ -47,7 +57,7 @@ fun apiToSchedule(group: String, semester: SemesterId, rows: List<ApiLesson>, fe
     require(unknown == null) { "Неизвестное время пары №$unknown" }
     val start = rows.minOf { LocalDate.parse(it.graph.datestart) }
     val end = rows.maxOf { LocalDate.parse(it.graph.dateend) }
-    val september = LocalDate.of(semester.year, 9, 1).with(DayOfWeek.MONDAY)
+    val september = academicYearStart(semester.year)
     fun week(parity: Int) = DAY_KEYS.mapIndexed { index, key ->
         key to rows.filter { it.nedtype.id == parity && it.dayofweek.id == index + 1 }
             .sortedWith(compareBy({ it.pair }, { it.teacher.orEmpty() }))

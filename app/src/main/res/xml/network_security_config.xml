@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Сайт вуза отдаёт неполную цепочку сертификатов: добавляем недостающий промежуточный сертификат
+     GlobalSign AlphaSSL CA 2025 (действует до 21.05.2027). Только для этого домена. -->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="false">elkaf.kubstu.ru</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/globalsign_alphassl_2025" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

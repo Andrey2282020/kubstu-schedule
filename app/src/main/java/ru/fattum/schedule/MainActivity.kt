@@ -40,6 +40,10 @@ import ru.fattum.schedule.ui.AlarmScreen
 import ru.fattum.schedule.ui.DataScreen
 import ru.fattum.schedule.ui.DayScreen
 import ru.fattum.schedule.ui.ExamsScreen
+import ru.fattum.schedule.core.defaultSemester
+import ru.fattum.schedule.core.key
+import ru.fattum.schedule.core.semesterFromKey
+import ru.fattum.schedule.core.semesterOf
 import ru.fattum.schedule.ui.StatsScreen
 import ru.fattum.schedule.ui.theme.RaspisanieTheme
 
@@ -76,10 +80,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             RaspisanieTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                val stats by viewModel.stats.collectAsStateWithLifecycle()
+                val semesterStats by viewModel.semesterStats.collectAsStateWithLifecycle()
                 val lessons by viewModel.lessons.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableIntStateOf(0) }
                 // Вкладка «Статистика»: что выбрано, и пришли ли мы в «Пары» из неё
+                var statsSemesterKey by rememberSaveable { mutableStateOf<String?>(null) }
                 var statsSubject by rememberSaveable { mutableStateOf<String?>(null) }
                 var statsVariant by rememberSaveable { mutableStateOf<String?>(null) }
                 var cameFromStats by rememberSaveable { mutableStateOf(false) }
@@ -139,9 +144,15 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(padding),
                         )
                     } else if (currentTab == 1) {
+                        val semesters = semesterStats.map { it.first }
+                        val semester = semesterFromKey(statsSemesterKey)?.takeIf { it in semesters }
+                            ?: defaultSemester(semesters, LocalDate.now())
                         StatsScreen(
-                            stats = stats,
-                            lessons = lessons,
+                            semesters = semesters,
+                            semester = semester,
+                            onSemester = { statsSemesterKey = it.key; statsSubject = null; statsVariant = null },
+                            stats = semesterStats.firstOrNull { it.first == semester }?.second.orEmpty(),
+                            lessons = lessons.filter { semesterOf(it.date) == semester },
                             onOpenDay = { viewModel.setDate(it); cameFromStats = true; tab = 0 },
                             subject = statsSubject,
                             variant = statsVariant,

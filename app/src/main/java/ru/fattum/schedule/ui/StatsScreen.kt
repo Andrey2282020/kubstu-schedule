@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,7 +40,9 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import ru.fattum.schedule.core.Attendance
+import ru.fattum.schedule.core.SemesterId
 import ru.fattum.schedule.core.StoredLesson
+import ru.fattum.schedule.core.label
 import ru.fattum.schedule.core.AttendanceCounts
 import ru.fattum.schedule.core.SubjectStats
 import ru.fattum.schedule.core.VariantStats
@@ -53,6 +56,9 @@ private val rowDate = DateTimeFormatter.ofPattern("d MMM, EEE", Locale("ru"))
  */
 @Composable
 fun StatsScreen(
+    semesters: List<SemesterId>,
+    semester: SemesterId?,
+    onSemester: (SemesterId) -> Unit,
     stats: List<SubjectStats>,
     lessons: List<StoredLesson>,
     onOpenDay: (LocalDate) -> Unit,
@@ -67,7 +73,7 @@ fun StatsScreen(
         val current = stats.firstOrNull { it.subject == subjectKey }
         val chosen = current?.variants?.firstOrNull { it.key == variantKey }
         when {
-            current == null -> SubjectsList(stats, onOpen = { onSelect(it.subject, null) })
+            current == null -> SubjectsList(semesters, semester, onSemester, stats, onOpen = { onSelect(it.subject, null) })
             chosen == null -> SubjectScreen(current, onBack = { onSelect(null, null) }, onOpen = { onSelect(current.subject, it.key) })
             else -> VariantDetail(
                 chosen,
@@ -79,13 +85,28 @@ fun StatsScreen(
 }
 
 @Composable
-private fun SubjectsList(stats: List<SubjectStats>, onOpen: (SubjectStats) -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun SubjectsList(
+    semesters: List<SemesterId>,
+    semester: SemesterId?,
+    onSemester: (SemesterId) -> Unit,
+    stats: List<SubjectStats>,
+    onOpen: (SubjectStats) -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { Text("Посещаемость", style = MaterialTheme.typography.titleLarge) }
+        // Прошедшие семестры можно открыть и посмотреть, их проценты не смешиваются с текущим
+        if (semesters.size > 1) item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                semesters.forEach { s ->
+                    FilterChip(selected = s == semester, onClick = { onSemester(s) }, label = { Text(s.label()) })
+                }
+            }
+        }
         if (stats.isEmpty()) {
             item { Text("Пока нет начавшихся пар.") }
         } else {
