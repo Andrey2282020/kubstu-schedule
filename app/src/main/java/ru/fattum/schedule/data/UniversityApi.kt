@@ -11,13 +11,31 @@ import kotlinx.coroutines.withContext
 import ru.fattum.schedule.core.SemesterId
 
 private const val API = "https://elkaf.kubstu.ru/api/timetable"
-const val DEFAULT_GROUP = "25-КБ-ИБ4"
+/** Группа, данные которой лежат в файлах без суффикса (так хранились до выбора группы). */
+const val LEGACY_GROUP = "25-КБ-ИБ4"
 
 private const val PREFS = "university"
 
-/** Группа, для которой показывается расписание. */
-fun currentGroup(context: Context): String =
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("group", DEFAULT_GROUP) ?: DEFAULT_GROUP
+/**
+ * Выбранная группа или null, если приложение запущено впервые. Если приложение уже использовалось
+ * до появления выбора группы (есть старая база или кэш), остаётся прежняя группа без вопросов.
+ */
+fun savedGroup(context: Context): String? {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    prefs.getString("group", null)?.let { return it }
+    if (!prefs.getBoolean("legacy_checked", false)) {
+        prefs.edit().putBoolean("legacy_checked", true).apply()
+        val existing = context.getDatabasePath("schedule.db").exists() || java.io.File(context.filesDir, "schedule.json").exists()
+        if (existing) {
+            prefs.edit().putString("group", LEGACY_GROUP).apply()
+            return LEGACY_GROUP
+        }
+    }
+    return null
+}
+
+/** Группа для имён файлов и запросов; до выбора группы это прежняя группа (ничего не загружается). */
+fun currentGroup(context: Context): String = savedGroup(context) ?: LEGACY_GROUP
 
 /** Семестр, расписание которого последний раз успешно загружено (для экзаменов). */
 fun currentSemester(context: Context): SemesterId {
@@ -53,7 +71,7 @@ suspend fun fetchText(url: String, accept: String = "application/json"): String 
 
 /** Для группы по умолчанию имена файлов прежние (там лежат уже накопленные данные), для остальных с суффиксом. */
 fun groupSuffix(group: String): String =
-    if (group == DEFAULT_GROUP) "" else "_" + group.hashCode().toUInt().toString(16)
+    if (group == LEGACY_GROUP) "" else "_" + group.hashCode().toUInt().toString(16)
 
 fun groupFile(context: Context, base: String, extension: String): java.io.File =
     java.io.File(context.filesDir, base + groupSuffix(currentGroup(context)) + extension)

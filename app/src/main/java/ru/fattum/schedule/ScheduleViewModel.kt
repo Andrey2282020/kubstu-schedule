@@ -43,9 +43,8 @@ import ru.fattum.schedule.core.promptNotificationId
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.flow.first
 import ru.fattum.schedule.data.BackupRepository
-import ru.fattum.schedule.data.DEFAULT_GROUP
+import ru.fattum.schedule.data.savedGroup
 import ru.fattum.schedule.data.ExamRepository
-import ru.fattum.schedule.data.currentGroup
 import ru.fattum.schedule.data.groupExists
 import ru.fattum.schedule.data.saveGroup
 import ru.fattum.schedule.data.ReminderRepository
@@ -62,7 +61,8 @@ data class UiState(
     val defaultOffset: Int = 60,
     val exams: ExamList? = null,
     val promptsEnabled: Boolean = true,
-    val group: String = DEFAULT_GROUP,
+    /** null до первого выбора группы. */
+    val group: String? = null,
 )
 
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
@@ -75,7 +75,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     private val _state = MutableStateFlow(UiState(
         defaultOffset = prefs.getInt("default_offset", 60),
         promptsEnabled = prefs.getBoolean(PREF_PROMPTS, true),
-        group = currentGroup(application),
+        group = savedGroup(application),
     ))
     val state: StateFlow<UiState> = _state
 

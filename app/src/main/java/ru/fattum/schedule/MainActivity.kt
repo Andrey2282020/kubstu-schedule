@@ -44,6 +44,7 @@ import ru.fattum.schedule.core.defaultSemester
 import ru.fattum.schedule.core.key
 import ru.fattum.schedule.core.semesterFromKey
 import ru.fattum.schedule.core.semesterOf
+import ru.fattum.schedule.ui.GroupPickerScreen
 import ru.fattum.schedule.ui.StatsScreen
 import ru.fattum.schedule.ui.theme.RaspisanieTheme
 
@@ -60,6 +61,15 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { viewModel.importBackup(it, ::toast) }
         }
+
+    /** Перезапускает приложение, чтобы оно открыло данные выбранной группы. */
+    private fun restartApp() {
+        val intent = packageManager.getLaunchIntentForPackage(packageName)!!
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
+        finishAffinity()
+        kotlin.system.exitProcess(0)
+    }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
@@ -89,6 +99,17 @@ class MainActivity : ComponentActivity() {
                 var statsVariant by rememberSaveable { mutableStateOf<String?>(null) }
                 var cameFromStats by rememberSaveable { mutableStateOf(false) }
                 BackHandler(enabled = tab == 0 && cameFromStats) { tab = 1; cameFromStats = false }
+                var pickingGroup by rememberSaveable { mutableStateOf(false) }
+                if (state.group == null || pickingGroup) {
+                    GroupPickerScreen(
+                        current = state.group,
+                        onChangeGroup = viewModel::changeGroup,
+                        loadGroups = viewModel::loadGroups,
+                        onCancel = if (state.group != null) ({ pickingGroup = false }) else null,
+                        onSaved = ::restartApp,
+                    )
+                    return@RaspisanieTheme
+                }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = {
@@ -181,10 +202,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onExport = { exportLauncher.launch("kubstu-backup-${LocalDate.now()}.json") },
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
-                            group = state.group,
-                            onChangeGroup = viewModel::changeGroup,
-                            loadGroups = viewModel::loadGroups,
-                            onRestart = { finishAffinity(); kotlin.system.exitProcess(0) },
+                            group = state.group.orEmpty(),
+                            onPickGroup = { pickingGroup = true },
                             modifier = Modifier.padding(padding),
                         )
                     }

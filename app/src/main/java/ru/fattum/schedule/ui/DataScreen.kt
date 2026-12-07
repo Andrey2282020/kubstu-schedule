@@ -46,20 +46,9 @@ fun DataScreen(
     onExport: () -> Unit,
     onImport: () -> Unit,
     group: String,
-    onChangeGroup: (String, (String?) -> Unit) -> Unit,
-    loadGroups: suspend () -> List<String>,
-    onRestart: () -> Unit,
+    onPickGroup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var groupDialog by remember { mutableStateOf(false) }
-    var restartDialog by remember { mutableStateOf(false) }
-    if (groupDialog) GroupDialog(group, onChangeGroup, loadGroups, onDismiss = { groupDialog = false }, onSaved = { groupDialog = false; restartDialog = true })
-    if (restartDialog) AlertDialog(
-        onDismissRequest = {},
-        title = { Text("Группа изменена") },
-        text = { Text("Приложение закроется. Откройте его снова: оно загрузит расписание новой группы. Отметки прежней группы сохранены отдельно и вернутся, если выбрать её снова.") },
-        confirmButton = { TextButton(onClick = onRestart) { Text("Закрыть") } },
-    )
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -70,7 +59,7 @@ fun DataScreen(
                 Text("Группа", style = MaterialTheme.typography.bodyLarge)
                 Text(group, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             }
-            OutlinedButton(onClick = { groupDialog = true }) { Text("Сменить") }
+            OutlinedButton(onClick = onPickGroup) { Text("Сменить") }
         }
         Text("Напоминание о дз по умолчанию за:", style = MaterialTheme.typography.bodyMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,57 +95,4 @@ fun DataScreen(
             style = MaterialTheme.typography.bodySmall,
         )
     }
-}
-
-@Composable
-private fun GroupDialog(
-    current: String,
-    onChangeGroup: (String, (String?) -> Unit) -> Unit,
-    loadGroups: suspend () -> List<String>,
-    onDismiss: () -> Unit,
-    onSaved: () -> Unit,
-) {
-    var input by remember { mutableStateOf(current) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var groups by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(Unit) { groups = loadGroups() }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Группа") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it; error = null },
-                    label = { Text("Например, 25-КБ-ИБ4") },
-                    singleLine = true,
-                    enabled = !busy,
-                )
-                if (groups.isEmpty()) {
-                    Text("Список групп не загрузился, название можно ввести вручную: русские буквы и дефисы, как на сайте.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    val matches = filterGroups(groups, if (input == current) "" else input)
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
-                        items(matches) { name ->
-                            Text(
-                                name,
-                                modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { input = name; error = null }.padding(vertical = 10.dp),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (name == input.trim().uppercase()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = {
-                busy = true
-                onChangeGroup(input) { result -> busy = false; if (result == null) onSaved() else error = result }
-            }) { Text(if (busy) "Проверяю…" else "Сохранить") }
-        },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Отмена") } },
-    )
 }

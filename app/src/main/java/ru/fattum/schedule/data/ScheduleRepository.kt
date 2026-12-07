@@ -22,7 +22,7 @@ class ScheduleRepository(private val context: Context) {
 
     /** Скачивает расписание из API вуза. Кэш заменяется только после успешного разбора. */
     suspend fun refresh(): Result<Schedule> = runCatching {
-        val group = currentGroup(context)
+        val group = checkNotNull(savedGroup(context)) { "Группа не выбрана" }
         var found: Pair<Schedule, ru.fattum.schedule.core.SemesterId>? = null
         for (semester in semesterCandidates(LocalDate.now())) {
             val response = json.decodeFromString<ApiResponse>(fetchText(timetableUrl("ofo", group, semester)))
