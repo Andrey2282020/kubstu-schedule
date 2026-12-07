@@ -1,14 +1,14 @@
 package ru.fattum.schedule.data
 
-import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import ru.fattum.schedule.core.Attendance
+import ru.fattum.schedule.core.isValidBackupLesson
 import ru.fattum.schedule.core.mergeMarks
 
 private const val FORMAT = "kubstu-schedule-backup"
-private const val VERSION = 1
+private const val VERSION = 2
 
 @Serializable
 data class BackupLesson(
@@ -27,6 +27,8 @@ data class BackupReminder(
 data class BackupFile(
     val format: String, val version: Int, val exportedAt: String,
     val lessons: List<BackupLesson>, val reminders: List<BackupReminder>,
+    /** Группа, для которой сделана копия. В файлах версии 1 её нет. */
+    val group: String = "",
 )
 
 /** Что сделал импорт, для сообщения пользователю. */
@@ -37,7 +39,7 @@ data class ImportSummary(val lessonsAdded: Int, val lessonsUpdated: Int, val rem
 }
 
 /** Резервная копия отметок, заметок и будущих напоминаний в JSON-файле. */
-class BackupRepository(private val dao: AppDao, private val scheduler: ReminderScheduler) {
+class BackupRepository(private val dao: AppDao, private val scheduler: ReminderScheduler, private val group: String) {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     suspend fun export(): String {
@@ -47,7 +49,7 @@ class BackupRepository(private val dao: AppDao, private val scheduler: ReminderS
         val reminders = dao.futureReminders(System.currentTimeMillis()).map {
             BackupReminder(it.date, it.number, it.teacher, it.subject, it.timeStart, it.text, it.minutesBefore, it.triggerAt)
         }
-        return json.encodeToString(BackupFile.serializer(), BackupFile(FORMAT, VERSION, LocalDateTime.now().toString(), lessons, reminders))
+        return json.encodeToString(BackupFile.serializer(), BackupFile(FORMAT, VERSION, LocalDateTime.now().toString(), lessons, reminders, group))
     }
 
     /** Бросает исключение, если файл не от этого приложения или повреждён. */
@@ -55,6 +57,9 @@ class BackupRepository(private val dao: AppDao, private val scheduler: ReminderS
         val file = json.decodeFromString(BackupFile.serializer(), text)
         require(file.format == FORMAT) { "Это не файл копии расписания" }
         require(file.version <= VERSION) { "Файл создан более новой версией приложения" }
+        require(file.group.isEmpty() || file.group == group) {
+            "Копия сделана для группы ${file.group}, а выбрана $group. Загрузка отменена."
+        }
 
         val local = dao.allLessons().associateBy { Triple(it.date, it.number, it.teacher) }
         var added = 0
@@ -62,7 +67,7 @@ class BackupRepository(private val dao: AppDao, private val scheduler: ReminderS
         var skipped = 0
         for (row in file.lessons) {
             val status = Attendance.entries.firstOrNull { it.name == row.status }
-            val valid = status != null && runCatching { LocalDate.parse(row.date) }.isSuccess
+            val valid = status != null && isValidBackupLesson(row.date, row.number, row.timeStart, row.timeEnd)
             if (!valid) { skipped++; continue }
             val existing = local[Triple(row.date, row.number, row.teacher)]
             if (existing == null) {

@@ -134,6 +134,11 @@ class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() {
         val app = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch { scheduleNextWidgetUpdate(app) }
     }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cancelWidgetUpdate(context.applicationContext)
+    }
 }
 
 @Composable

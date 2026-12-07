@@ -38,7 +38,7 @@ data class DayItem(
     /** Пара уже закончилась. */
     val finished: Boolean = false,
 ) {
-    val key: String get() = "$date-$number-$teacher"
+    val key: String get() = "$date-$number-$subject-$type-$teacher"
 }
 
 fun lessonStarted(date: LocalDate, timeStart: String, now: LocalDateTime): Boolean {

@@ -11,6 +11,14 @@ private val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 private fun mondayOf(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
 
+/**
+ * Понедельник первой недели семестра. Если семестр начинается в субботу или воскресенье,
+ * занятия идут со следующего понедельника. Первая неделя семестра нечётная, дальше чередуются
+ * (подтверждено расписанием вуза: 9 февраля 2026 была нечётная неделя).
+ */
+fun semesterFirstWeek(start: LocalDate): LocalDate =
+    if (start.dayOfWeek.value >= DayOfWeek.SATURDAY.value) start.plusDays(8L - start.dayOfWeek.value) else mondayOf(start)
+
 val Schedule.semesterStarts: LocalDate get() = LocalDate.parse(semester.starts)
 val Schedule.semesterEnds: LocalDate get() = LocalDate.parse(semester.ends)
 val Schedule.fetchedAtInstant: Instant get() = java.time.OffsetDateTime.parse(fetchedAt).toInstant()
@@ -24,7 +32,7 @@ fun Schedule.isOddWeek(date: LocalDate): Boolean {
 
 /** Номер недели семестра: с начала семестра, первая неделя это 1. */
 fun Schedule.weekNumber(date: LocalDate): Int =
-    Math.floorDiv(ChronoUnit.DAYS.between(mondayOf(semesterStarts), mondayOf(date)), 7L).toInt() + 1
+    Math.floorDiv(ChronoUnit.DAYS.between(semesterFirstWeek(semesterStarts), mondayOf(date)), 7L).toInt() + 1
 
 /** Пары на дату по шаблону. Вне семестра пар нет. */
 fun Schedule.lessonsOn(date: LocalDate): List<Lesson> {

@@ -37,19 +37,6 @@ fun savedGroup(context: Context): String? {
 /** Группа для имён файлов и запросов; до выбора группы это прежняя группа (ничего не загружается). */
 fun currentGroup(context: Context): String = savedGroup(context) ?: LEGACY_GROUP
 
-/** Семестр, расписание которого последний раз успешно загружено (для экзаменов). */
-fun currentSemester(context: Context): SemesterId {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val year = prefs.getInt("semester_year", 0)
-    val number = prefs.getInt("semester_number", 0)
-    return if (year > 0 && number > 0) SemesterId(year, number) else ru.fattum.schedule.core.semesterCandidates(LocalDate.now()).first()
-}
-
-fun saveSemester(context: Context, semester: SemesterId) {
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        .putInt("semester_year", semester.year).putInt("semester_number", semester.number).apply()
-}
-
 fun nowIso(): String = OffsetDateTime.now().toString()
 
 fun timetableUrl(kind: String, group: String, semester: SemesterId): String =
@@ -86,11 +73,11 @@ private val checkJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = tr
 
 /** Есть ли у группы расписание в API вуза (в одном из ближайших семестров). */
 suspend fun groupExists(group: String): Result<Boolean> = runCatching {
-    ru.fattum.schedule.core.semesterCandidates(LocalDate.now()).any { semester ->
+    ru.fattum.schedule.core.firstSuccessful(ru.fattum.schedule.core.semesterCandidates(LocalDate.now())) { semester ->
         val response = checkJson.decodeFromString<ru.fattum.schedule.core.ApiResponse>(fetchText(timetableUrl("ofo", group, semester)))
         check(response.isok) { response.errorMessage ?: "API вуза вернуло ошибку" }
-        response.data.isNotEmpty()
-    }
+        if (response.data.isNotEmpty()) true else null
+    } ?: false
 }
 
 private const val GROUPS_PAGE = "https://elkaf.kubstu.ru/timetable/default/time-table-student-ofo"

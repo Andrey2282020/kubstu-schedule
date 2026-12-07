@@ -1,7 +1,6 @@
 package ru.fattum.schedule.data
 
 import android.content.Context
-import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,7 +9,9 @@ import ru.fattum.schedule.core.ApiResponse
 import ru.fattum.schedule.core.Schedule
 import ru.fattum.schedule.core.apiToSchedule
 import ru.fattum.schedule.core.semesterCandidates
-import ru.fattum.schedule.core.semesterStarts
+import ru.fattum.schedule.core.RefreshDecision
+import ru.fattum.schedule.core.decideRefresh
+import ru.fattum.schedule.core.firstSuccessful
 
 class ScheduleRepository(private val context: Context) {
     private val file = groupFile(context, "schedule", ".json")
@@ -24,25 +25,20 @@ class ScheduleRepository(private val context: Context) {
     /** Скачивает расписание из API вуза. Кэш заменяется только после успешного разбора. */
     suspend fun refresh(): Result<Schedule> = runCatching {
         val group = checkNotNull(savedGroup(context)) { "Группа не выбрана" }
-        var found: Pair<Schedule, ru.fattum.schedule.core.SemesterId>? = null
-        for (semester in semesterCandidates(LocalDate.now())) {
+        val today = LocalDate.now()
+        val found = firstSuccessful(semesterCandidates(today)) { semester ->
             val response = json.decodeFromString<ApiResponse>(fetchText(timetableUrl("ofo", group, semester)))
             check(response.isok) { response.errorMessage ?: "API вуза вернуло ошибку" }
-            val schedule = apiToSchedule(group, semester, response.data, nowIso())
-            if (schedule != null) { found = schedule to semester; break }
+            apiToSchedule(group, semester, response.data, nowIso())?.let { it to semester }
         }
-        val (schedule, semester) = checkNotNull(found) { "Для группы $group расписание не найдено" }
-        // Если вуз вернул пустой ответ для нового семестра и данные только за прошлый, оставляем то, что уже сохранено
+        val (schedule, _) = checkNotNull(found) { "Для группы $group расписание не найдено" }
         val saved = cached()
-        check(saved == null || schedule.semesterStarts >= saved.semesterStarts) {
-            "Вуз вернул расписание прошлого семестра, оставлено сохранённое"
+        when (val decision = decideRefresh(saved, schedule, today)) {
+            RefreshDecision.Accept -> Unit
+            RefreshDecision.KeepSaved -> return@runCatching checkNotNull(saved)
+            is RefreshDecision.Reject -> error(decision.reason)
         }
-        withContext(Dispatchers.IO) {
-            val temporary = File(file.path + ".tmp")
-            temporary.writeText(json.encodeToString(Schedule.serializer(), schedule))
-            check(temporary.renameTo(file)) { "Не удалось сохранить кэш" }
-        }
-        saveSemester(context, semester)
+        withContext(Dispatchers.IO) { writeAtomically(file, json.encodeToString(Schedule.serializer(), schedule)) }
         schedule
     }
 }

@@ -23,8 +23,8 @@ android {
         applicationId = "ru.fattum.schedule"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -41,6 +41,8 @@ android {
     }
     buildTypes {
         release {
+            // Подпись берётся из keystore.properties; при сборке через мастер Android Studio
+            // (Generate Signed App Bundle or APK) студия подставляет свой ключ сама
             signingConfigs.findByName("release")?.let { signingConfig = it }
             // Сжатие/обфускация (R8) отключены: репакетирование классов kotlin/androidx
             // ломало запуск (IllegalAccessError в InitializationProvider). Для личного

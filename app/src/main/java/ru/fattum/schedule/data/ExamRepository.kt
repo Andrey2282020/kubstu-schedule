@@ -1,7 +1,6 @@
 package ru.fattum.schedule.data
 
 import android.content.Context
-import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,6 +8,7 @@ import kotlinx.serialization.json.Json
 import ru.fattum.schedule.core.ApiExamResponse
 import ru.fattum.schedule.core.ExamList
 import ru.fattum.schedule.core.apiToExams
+import ru.fattum.schedule.core.chooseExams
 import ru.fattum.schedule.core.semesterCandidates
 
 class ExamRepository(private val context: Context) {
@@ -24,18 +24,27 @@ class ExamRepository(private val context: Context) {
      * расписание может появиться раньше). Кэш заменяется только после успешного разбора.
      */
     suspend fun refresh(): Result<ExamList> = runCatching {
-        val group = checkNotNull(savedGroup(context)) { "Группа не выбрана" }
+        val group = checkNotNull(savedGroup(context)) { "Группа не выбрана" }ч
         val semesters = semesterCandidates(LocalDate.now())
-        val lists = semesters.map { semester ->
-            val response = json.decodeFromString<ApiExamResponse>(fetchText(timetableUrl("exam", group, semester)))
-            check(response.isok) { response.errorMessage ?: "API вуза вернуло ошибку" }
-            apiToExams(group, semester, response.data, nowIso())
+        var firstError: Exception? = null
+        val lists = semesters.mapNotNull { semester ->
+            try {
+                val response = json.decodeFromString<ApiExamResponse>(fetchText(timetableUrl("exam", group, semester)))
+                check(response.isok) { response.errorMessage ?: "API вуза вернуло ошибку" }
+                apiToExams(group, semester, response.data, nowIso())
+            } catch (e: java.io.IOException) {
+                throw e
+            } catch (e: Exception) {
+                if (firstError == null) firstError = e
+                null
+            }
         }
-        val exams = lists.first().copy(exams = lists.flatMap { it.exams }.distinct().sortedWith(compareBy({ it.date }, { it.time })))
-        withContext(Dispatchers.IO) {
-            val temporary = File(file.path + ".tmp")
-            temporary.writeText(json.encodeToString(ExamList.serializer(), exams))
-            check(temporary.renameTo(file)) { "Не удалось сохранить кэш" }
+        // Ошибка одного семестра не мешает показать другой; если не загрузился ни один, это ошибка
+        if (lists.isEmpty()) throw (firstError ?: IllegalStateException("Экзамены не загрузились"))
+        val merged = lists.first().copy(exams = lists.flatMap { it.exams }.distinct().sortedWith(compareBy({ it.date }, { it.time })))
+        val exams = chooseExams(cached(), merged)
+        if (exams === merged) {
+            withContext(Dispatchers.IO) { writeAtomically(file, json.encodeToString(ExamList.serializer(), exams)) }
         }
         exams
     }

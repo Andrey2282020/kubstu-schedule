@@ -15,6 +15,8 @@ val PAIR_TIMES: Map<Int, Pair<String, String>> = mapOf(
     4 to ("13:20" to "14:50"),
     5 to ("15:00" to "16:30"),
     6 to ("16:40" to "18:10"),
+    7 to ("18:20" to "19:50"),
+    8 to ("20:00" to "21:30"),
 )
 
 /** Какие семестры запрашивать для даты: сначала более новый, при пустом ответе следующий. */
@@ -48,8 +50,8 @@ fun academicYearStart(year: Int): LocalDate {
 private val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 /**
- * Превращает ответ API в шаблон двух недель. Чётность недель сквозная в учебном году:
- * неделя с 1 сентября нечётная, дальше чередуются. Пустой список означает, что расписания нет.
+ * Превращает ответ API в шаблон двух недель. Чётность недель считается от начала
+ * семестра: первая неделя семестра нечётная, дальше чередуются. Пустой список означает, что расписания нет.
  */
 fun apiToSchedule(group: String, semester: SemesterId, rows: List<ApiLesson>, fetchedAt: String): Schedule? {
     if (rows.isEmpty()) return null
@@ -57,7 +59,7 @@ fun apiToSchedule(group: String, semester: SemesterId, rows: List<ApiLesson>, fe
     require(unknown == null) { "Неизвестное время пары №$unknown" }
     val start = rows.minOf { LocalDate.parse(it.graph.datestart) }
     val end = rows.maxOf { LocalDate.parse(it.graph.dateend) }
-    val september = academicYearStart(semester.year)
+    val firstWeek = semesterFirstWeek(start)
     fun week(parity: Int) = DAY_KEYS.mapIndexed { index, key ->
         key to rows.filter { it.nedtype.id == parity && it.dayofweek.id == index + 1 }
             .sortedWith(compareBy({ it.pair }, { it.teacher.orEmpty() }))
@@ -74,7 +76,7 @@ fun apiToSchedule(group: String, semester: SemesterId, rows: List<ApiLesson>, fe
     return Schedule(
         group = group,
         fetchedAt = fetchedAt,
-        anchor = Anchor(september.toString(), weekIsOdd = true),
+        anchor = Anchor(firstWeek.toString(), weekIsOdd = true),
         semester = Semester(start.toString(), end.toString()),
         weeks = mapOf("odd" to week(1), "even" to week(2)),
     )

@@ -43,6 +43,7 @@ import ru.fattum.schedule.core.promptNotificationId
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.flow.first
 import ru.fattum.schedule.data.BackupRepository
+import ru.fattum.schedule.data.currentGroup
 import ru.fattum.schedule.data.savedGroup
 import ru.fattum.schedule.data.ExamRepository
 import ru.fattum.schedule.data.friendlyError
@@ -71,7 +72,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     private val attendance = AttendanceRepository(AppDatabase.get(application).dao())
     private val reminders = ReminderRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
     private val examRepository = ExamRepository(application)
-    private val backup = BackupRepository(AppDatabase.get(application).dao(), ReminderScheduler(application))
+    private val backup = BackupRepository(AppDatabase.get(application).dao(), ReminderScheduler(application), currentGroup(application))
     private val prefs = application.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(UiState(
         defaultOffset = prefs.getInt("default_offset", 60),

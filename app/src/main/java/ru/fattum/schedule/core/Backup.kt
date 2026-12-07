@@ -14,6 +14,14 @@ fun mergeMarks(
     if (localNote.isBlank()) backupNote else localNote,
 )
 
+/** Годится ли строка пары из файла копии: дата, номер и время разбираются, начало раньше конца. */
+fun isValidBackupLesson(date: String, number: Int, timeStart: String, timeEnd: String): Boolean = runCatching {
+    java.time.LocalDate.parse(date)
+    val start = java.time.LocalTime.parse(timeStart)
+    val end = java.time.LocalTime.parse(timeEnd)
+    number in 1..20 && start.isBefore(end)
+}.getOrDefault(false)
+
 /** Сколько первых элементов с высотами [heights] помещается в [available] (одна единица измерения). */
 fun fitCount(heights: List<Int>, available: Int): Int {
     var sum = 0

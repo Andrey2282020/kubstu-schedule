@@ -140,8 +140,12 @@ class AttendancePromptReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                postAttendancePrompts(app)
-                scheduleNextAttendancePrompt(app)
+                try {
+                    postAttendancePrompts(app)
+                } finally {
+                    // Следующее уведомление планируется, даже если показать это не удалось
+                    scheduleNextAttendancePrompt(app)
+                }
             } finally {
                 pending.finish()
             }

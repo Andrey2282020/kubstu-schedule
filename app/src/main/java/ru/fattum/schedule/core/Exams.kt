@@ -26,3 +26,11 @@ fun examCountdown(exam: Exam, today: LocalDate): String {
         else -> "через $days дн."
     }
 }
+
+/**
+ * Что сохранить после обновления экзаменов: пустой ответ за тот же семестр не должен
+ * стирать уже загруженный список.
+ */
+fun chooseExams(cached: ExamList?, fresh: ExamList): ExamList =
+    if (fresh.exams.isEmpty() && cached != null && cached.exams.isNotEmpty() &&
+        cached.year == fresh.year && cached.semester == fresh.semester) cached else fresh

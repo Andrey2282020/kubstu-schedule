@@ -23,15 +23,28 @@ suspend fun refreshWidgets(context: Context) {
     scheduleNextWidgetUpdate(context)
 }
 
+private fun alarmIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+    context, ALARM_REQUEST, Intent(context, WidgetAlarmReceiver::class.java),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+)
+
+/** Снимает будильник, когда с экрана убран последний виджет. */
+fun cancelWidgetUpdate(context: Context) {
+    context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
+}
+
 suspend fun scheduleNextWidgetUpdate(context: Context) {
+    // Виджетов нет: цепочку будильников не продолжаем
+    val manager = android.appwidget.AppWidgetManager.getInstance(context)
+    if (manager.getAppWidgetIds(android.content.ComponentName(context, ScheduleWidgetReceiver::class.java)).isEmpty()) {
+        cancelWidgetUpdate(context)
+        return
+    }
     val schedule = ScheduleRepository(context).cached() ?: return
     val next = schedule.nextWidgetChange(LocalDateTime.now())
     val millis = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val alarmManager = context.getSystemService(AlarmManager::class.java)
-    val pending = PendingIntent.getBroadcast(
-        context, ALARM_REQUEST, Intent(context, WidgetAlarmReceiver::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
+    val pending = alarmIntent(context)
     val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
     try {
         if (exactAllowed) {
