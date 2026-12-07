@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Лист календаря -->
-    <path android:fillColor="#FFFFFF" android:pathData="M30,36h48a4,4 0 0 1 4,4v34a4,4 0 0 1 -4,4h-48a4,4 0 0 1 -4,-4v-34a4,4 0 0 1 4,-4z" />
-    <path android:fillColor="#E8505B" android:pathData="M26,40a4,4 0 0 1 4,-4h48a4,4 0 0 1 4,4v8h-56z" />
+    <!-- Задний лист -->
+    <group android:pivotX="58" android:pivotY="53" android:rotation="8">
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.35"
+            android:pathData="M43,30h30a7,7 0 0 1 7,7v32a7,7 0 0 1 -7,7h-30a7,7 0 0 1 -7,-7v-32a7,7 0 0 1 7,-7z" />
+    </group>
     <!-- Кольца -->
-    <path android:fillColor="#FFFFFF" android:pathData="M38,30h4v10h-4z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M66,30h4v10h-4z" />
-    <!-- Строки расписания -->
-    <path android:fillColor="#1F3A5F" android:pathData="M34,54h10v5h-10z" />
-    <path android:fillColor="#9FB2C8" android:pathData="M48,54h26v5h-26z" />
-    <path android:fillColor="#1F3A5F" android:pathData="M34,63h10v5h-10z" />
-    <path android:fillColor="#9FB2C8" android:pathData="M48,63h20v5h-20z" />
-  </vector>
+    <path android:fillColor="#FFFFFF" android:pathData="M41.5,27a2.5,2.5 0 0 1 2.5,2.5v5a2.5,2.5 0 0 1 -5,0v-5a2.5,2.5 0 0 1 2.5,-2.5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M64.5,27a2.5,2.5 0 0 1 2.5,2.5v5a2.5,2.5 0 0 1 -5,0v-5a2.5,2.5 0 0 1 2.5,-2.5z" />
+    <!-- Лист -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,32h32a7,7 0 0 1 7,7v32a7,7 0 0 1 -7,7h-32a7,7 0 0 1 -7,-7v-32a7,7 0 0 1 7,-7z" />
+    <!-- Шапка -->
+    <path android:fillColor="#F0A24A"
+        android:pathData="M29,39a7,7 0 0 1 7,-7h32a7,7 0 0 1 7,7v6h-46z" />
+    <!-- Галочка -->
+    <path android:strokeColor="#1B7A4B" android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M40,62l7,7l15,-16" />
+</vector>
