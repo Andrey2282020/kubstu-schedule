@@ -160,6 +160,8 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    suspend fun loadGroups(): List<String> = ru.fattum.schedule.data.loadGroups(getApplication())
+
     fun setPromptsEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(PREF_PROMPTS, enabled).apply()
         _state.update { it.copy(promptsEnabled = enabled) }

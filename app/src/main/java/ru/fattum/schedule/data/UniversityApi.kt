@@ -38,12 +38,12 @@ fun timetableUrl(kind: String, group: String, semester: SemesterId): String =
     "$API/$kind?gr=${URLEncoder.encode(group, "UTF-8")}&ugod=${semester.year}&semestr=${semester.number}"
 
 /** GET-запрос к API вуза, возвращает тело ответа. */
-suspend fun fetchText(url: String): String = withContext(Dispatchers.IO) {
+suspend fun fetchText(url: String, accept: String = "application/json"): String = withContext(Dispatchers.IO) {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
-        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Accept", accept)
         check(connection.responseCode == 200) { "Сайт вуза ответил ${connection.responseCode}" }
         connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     } finally {
@@ -73,4 +73,19 @@ suspend fun groupExists(group: String): Result<Boolean> = runCatching {
         check(response.isok) { response.errorMessage ?: "API вуза вернуло ошибку" }
         response.data.isNotEmpty()
     }
+}
+
+private const val GROUPS_PAGE = "https://elkaf.kubstu.ru/timetable/default/time-table-student-ofo"
+private const val GROUPS_MAX_AGE_MS = 14L * 24 * 60 * 60 * 1000
+
+/** Список групп вуза. Берётся со страницы расписания и кэшируется на две недели. */
+suspend fun loadGroups(context: Context): List<String> = withContext(Dispatchers.IO) {
+    val file = java.io.File(context.filesDir, "groups.txt")
+    val cached = runCatching { file.readLines().filter { it.isNotBlank() } }.getOrDefault(emptyList())
+    val fresh = cached.isNotEmpty() && System.currentTimeMillis() - file.lastModified() < GROUPS_MAX_AGE_MS
+    if (fresh) return@withContext cached
+    runCatching { ru.fattum.schedule.core.parseGroups(fetchText(GROUPS_PAGE, accept = "text/html")) }
+        .getOrDefault(emptyList())
+        .also { if (it.isNotEmpty()) file.writeText(it.joinToString("\n")) }
+        .ifEmpty { cached }
 }

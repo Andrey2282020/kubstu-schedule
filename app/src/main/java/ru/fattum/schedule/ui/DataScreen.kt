@@ -16,6 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
+import ru.fattum.schedule.core.filterGroups
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -41,12 +47,13 @@ fun DataScreen(
     onImport: () -> Unit,
     group: String,
     onChangeGroup: (String, (String?) -> Unit) -> Unit,
+    loadGroups: suspend () -> List<String>,
     onRestart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var groupDialog by remember { mutableStateOf(false) }
     var restartDialog by remember { mutableStateOf(false) }
-    if (groupDialog) GroupDialog(group, onChangeGroup, onDismiss = { groupDialog = false }, onSaved = { groupDialog = false; restartDialog = true })
+    if (groupDialog) GroupDialog(group, onChangeGroup, loadGroups, onDismiss = { groupDialog = false }, onSaved = { groupDialog = false; restartDialog = true })
     if (restartDialog) AlertDialog(
         onDismissRequest = {},
         title = { Text("Группа изменена") },
@@ -105,12 +112,15 @@ fun DataScreen(
 private fun GroupDialog(
     current: String,
     onChangeGroup: (String, (String?) -> Unit) -> Unit,
+    loadGroups: suspend () -> List<String>,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
 ) {
     var input by remember { mutableStateOf(current) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var groups by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) { groups = loadGroups() }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Группа") },
@@ -123,7 +133,21 @@ private fun GroupDialog(
                     singleLine = true,
                     enabled = !busy,
                 )
-                Text("Название ищется в расписании вуза. Нужны русские буквы и дефисы, как на сайте.", style = MaterialTheme.typography.bodySmall)
+                if (groups.isEmpty()) {
+                    Text("Список групп не загрузился, название можно ввести вручную: русские буквы и дефисы, как на сайте.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    val matches = filterGroups(groups, if (input == current) "" else input)
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                        items(matches) { name ->
+                            Text(
+                                name,
+                                modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { input = name; error = null }.padding(vertical = 10.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (name == input.trim().uppercase()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },

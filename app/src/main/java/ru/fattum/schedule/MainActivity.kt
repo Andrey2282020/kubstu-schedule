@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
                             group = state.group,
                             onChangeGroup = viewModel::changeGroup,
+                            loadGroups = viewModel::loadGroups,
                             onRestart = { finishAffinity(); kotlin.system.exitProcess(0) },
                             modifier = Modifier.padding(padding),
                         )
