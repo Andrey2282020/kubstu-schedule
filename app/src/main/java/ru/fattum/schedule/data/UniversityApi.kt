@@ -24,10 +24,10 @@ fun savedGroup(context: Context): String? {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     prefs.getString("group", null)?.let { return it }
     if (!prefs.getBoolean("legacy_checked", false)) {
-        prefs.edit().putBoolean("legacy_checked", true).apply()
+        prefs.edit().putBoolean("legacy_checked", true).commit()
         val existing = context.getDatabasePath("schedule.db").exists() || java.io.File(context.filesDir, "schedule.json").exists()
         if (existing) {
-            prefs.edit().putString("group", LEGACY_GROUP).apply()
+            prefs.edit().putString("group", LEGACY_GROUP).commit()
             return LEGACY_GROUP
         }
     }
@@ -79,7 +79,7 @@ fun groupFile(context: Context, base: String, extension: String): java.io.File =
 /** Сохраняет выбранную группу. Кэш и база у каждой группы свои, поэтому смена ничего не стирает. */
 fun saveGroup(context: Context, group: String) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        .putString("group", group).remove("semester_year").remove("semester_number").apply()
+        .putString("group", group).remove("semester_year").remove("semester_number").commit()
 }
 
 private val checkJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
