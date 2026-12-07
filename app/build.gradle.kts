@@ -42,9 +42,11 @@ android {
     buildTypes {
         release {
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Сжатие/обфускация (R8) отключены: репакетирование классов kotlin/androidx
+            // ломало запуск (IllegalAccessError в InitializationProvider). Для личного
+            // приложения размер APK не критичен.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
