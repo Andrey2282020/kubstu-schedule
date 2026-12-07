@@ -98,11 +98,20 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
+        @Volatile private var instanceName: String? = null
 
-        fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "schedule.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                .build().also { instance = it }
+        /** База выбранной группы: у каждой группы своя, у группы по умолчанию прежняя schedule.db. */
+        fun get(context: Context): AppDatabase {
+            val name = "schedule" + groupSuffix(currentGroup(context)) + ".db"
+            instance?.takeIf { instanceName == name }?.let { return it }
+            return synchronized(this) {
+                instance?.takeIf { instanceName == name } ?: run {
+                    instance?.close()
+                    Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                        .build().also { instance = it; instanceName = name }
+                }
+            }
         }
     }
 }

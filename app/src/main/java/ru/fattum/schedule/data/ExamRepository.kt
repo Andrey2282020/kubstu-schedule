@@ -12,7 +12,7 @@ import ru.fattum.schedule.core.apiToExams
 import ru.fattum.schedule.core.semesterCandidates
 
 class ExamRepository(private val context: Context) {
-    private val file = File(context.filesDir, "exams.json")
+    private val file = groupFile(context, "exams", ".json")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     suspend fun cached(): ExamList? = withContext(Dispatchers.IO) {

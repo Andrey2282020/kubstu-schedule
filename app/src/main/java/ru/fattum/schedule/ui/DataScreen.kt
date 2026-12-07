@@ -16,6 +16,15 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.fattum.schedule.core.REMINDER_OFFSETS
@@ -30,13 +39,32 @@ fun DataScreen(
     onPromptsEnabled: (Boolean) -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    group: String,
+    onChangeGroup: (String, (String?) -> Unit) -> Unit,
+    onRestart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var groupDialog by remember { mutableStateOf(false) }
+    var restartDialog by remember { mutableStateOf(false) }
+    if (groupDialog) GroupDialog(group, onChangeGroup, onDismiss = { groupDialog = false }, onSaved = { groupDialog = false; restartDialog = true })
+    if (restartDialog) AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Группа изменена") },
+        text = { Text("Приложение закроется. Откройте его снова: оно загрузит расписание новой группы. Отметки прежней группы сохранены отдельно и вернутся, если выбрать её снова.") },
+        confirmButton = { TextButton(onClick = onRestart) { Text("Закрыть") } },
+    )
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Настройки", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Группа", style = MaterialTheme.typography.bodyLarge)
+                Text(group, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            OutlinedButton(onClick = { groupDialog = true }) { Text("Сменить") }
+        }
         Text("Напоминание о дз по умолчанию за:", style = MaterialTheme.typography.bodyMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             REMINDER_OFFSETS.forEach { offset ->
@@ -71,4 +99,40 @@ fun DataScreen(
             style = MaterialTheme.typography.bodySmall,
         )
     }
+}
+
+@Composable
+private fun GroupDialog(
+    current: String,
+    onChangeGroup: (String, (String?) -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    var input by remember { mutableStateOf(current) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Группа") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it; error = null },
+                    label = { Text("Например, 25-КБ-ИБ4") },
+                    singleLine = true,
+                    enabled = !busy,
+                )
+                Text("Название ищется в расписании вуза. Нужны русские буквы и дефисы, как на сайте.", style = MaterialTheme.typography.bodySmall)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                onChangeGroup(input) { result -> busy = false; if (result == null) onSaved() else error = result }
+            }) { Text(if (busy) "Проверяю…" else "Сохранить") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Отмена") } },
+    )
 }

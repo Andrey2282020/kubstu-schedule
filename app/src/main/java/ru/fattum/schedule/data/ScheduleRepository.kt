@@ -12,7 +12,7 @@ import ru.fattum.schedule.core.apiToSchedule
 import ru.fattum.schedule.core.semesterCandidates
 
 class ScheduleRepository(private val context: Context) {
-    private val file = File(context.filesDir, "schedule.json")
+    private val file = groupFile(context, "schedule", ".json")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** Последнее успешно загруженное расписание или null, если кэша нет или он повреждён. */

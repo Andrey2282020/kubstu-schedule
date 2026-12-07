@@ -50,3 +50,27 @@ suspend fun fetchText(url: String): String = withContext(Dispatchers.IO) {
         connection.disconnect()
     }
 }
+
+/** Для группы по умолчанию имена файлов прежние (там лежат уже накопленные данные), для остальных с суффиксом. */
+fun groupSuffix(group: String): String =
+    if (group == DEFAULT_GROUP) "" else "_" + group.hashCode().toUInt().toString(16)
+
+fun groupFile(context: Context, base: String, extension: String): java.io.File =
+    java.io.File(context.filesDir, base + groupSuffix(currentGroup(context)) + extension)
+
+/** Сохраняет выбранную группу. Кэш и база у каждой группы свои, поэтому смена ничего не стирает. */
+fun saveGroup(context: Context, group: String) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        .putString("group", group).remove("semester_year").remove("semester_number").apply()
+}
+
+private val checkJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+/** Есть ли у группы расписание в API вуза (в одном из ближайших семестров). */
+suspend fun groupExists(group: String): Result<Boolean> = runCatching {
+    ru.fattum.schedule.core.semesterCandidates(LocalDate.now()).any { semester ->
+        val response = checkJson.decodeFromString<ru.fattum.schedule.core.ApiResponse>(fetchText(timetableUrl("ofo", group, semester)))
+        check(response.isok) { response.errorMessage ?: "API вуза вернуло ошибку" }
+        response.data.isNotEmpty()
+    }
+}

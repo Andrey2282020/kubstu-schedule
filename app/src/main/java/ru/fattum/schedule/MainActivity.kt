@@ -181,6 +181,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onExport = { exportLauncher.launch("kubstu-backup-${LocalDate.now()}.json") },
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
+                            group = state.group,
+                            onChangeGroup = viewModel::changeGroup,
+                            onRestart = { finishAffinity(); kotlin.system.exitProcess(0) },
                             modifier = Modifier.padding(padding),
                         )
                     }

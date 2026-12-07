@@ -22,9 +22,11 @@ import ru.fattum.schedule.core.Exam
 import ru.fattum.schedule.core.ExamList
 import ru.fattum.schedule.core.dateTime
 import ru.fattum.schedule.core.examCountdown
+import ru.fattum.schedule.core.label
+import ru.fattum.schedule.core.semesterOf
 import ru.fattum.schedule.core.splitExams
 
-private val examDate = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
+private val examDate = DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE", Locale("ru"))
 
 @Composable
 fun ExamsScreen(examList: ExamList?, modifier: Modifier = Modifier) {
@@ -63,6 +65,11 @@ private fun ExamCard(exam: Exam, today: LocalDate, dimmed: Boolean) {
                 )
                 Text(examCountdown(exam, today), style = MaterialTheme.typography.labelLarge)
             }
+            Text(
+                semesterOf(LocalDate.parse(exam.date)).label() + ", сессия",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 exam.subject,
                 style = MaterialTheme.typography.titleMedium,

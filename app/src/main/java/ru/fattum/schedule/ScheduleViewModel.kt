@@ -43,7 +43,11 @@ import ru.fattum.schedule.core.promptNotificationId
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.flow.first
 import ru.fattum.schedule.data.BackupRepository
+import ru.fattum.schedule.data.DEFAULT_GROUP
 import ru.fattum.schedule.data.ExamRepository
+import ru.fattum.schedule.data.currentGroup
+import ru.fattum.schedule.data.groupExists
+import ru.fattum.schedule.data.saveGroup
 import ru.fattum.schedule.data.ReminderRepository
 import ru.fattum.schedule.data.syncSchedule
 import ru.fattum.schedule.data.ReminderScheduler
@@ -58,6 +62,7 @@ data class UiState(
     val defaultOffset: Int = 60,
     val exams: ExamList? = null,
     val promptsEnabled: Boolean = true,
+    val group: String = DEFAULT_GROUP,
 )
 
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
@@ -70,6 +75,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     private val _state = MutableStateFlow(UiState(
         defaultOffset = prefs.getInt("default_offset", 60),
         promptsEnabled = prefs.getBoolean(PREF_PROMPTS, true),
+        group = currentGroup(application),
     ))
     val state: StateFlow<UiState> = _state
 
@@ -137,6 +143,21 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     fun setDefaultOffset(minutes: Int) {
         prefs.edit().putInt("default_offset", minutes).apply()
         _state.update { it.copy(defaultOffset = minutes) }
+    }
+
+    /** Проверяет, что у группы есть расписание, и сохраняет её. [onResult] получает текст ошибки или null при успехе. */
+    fun changeGroup(input: String, onResult: (String?) -> Unit) {
+        val group = input.trim().uppercase()
+        if (group.isEmpty()) { onResult("Введите название группы"); return }
+        viewModelScope.launch {
+            groupExists(group).fold(
+                onSuccess = { exists ->
+                    if (exists) { saveGroup(getApplication(), group); onResult(null) }
+                    else onResult("Для группы «$group» расписание не найдено. Проверьте название, например 25-КБ-ИБ4.")
+                },
+                onFailure = { onResult("Не удалось проверить группу: ${it.message ?: it}") },
+            )
+        }
     }
 
     fun setPromptsEnabled(enabled: Boolean) {
